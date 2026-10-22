@@ -7,7 +7,6 @@ import {
   Flame,
   Medal,
   Play,
-  RotateCcw,
   Target,
   Zap,
 } from "lucide-react";
@@ -30,7 +29,6 @@ interface DashboardData {
   weeklyRank: number | null;
   leaders: LeaderboardRow[];
   courses: ChapterProgress[];
-  dueReviews: number;
 }
 
 function greeting(name: string) {
@@ -60,7 +58,7 @@ function Dashboard() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const [streaks, today, allTime, weekly, courses, due] =
+      const [streaks, today, allTime, weekly, courses] =
         await Promise.all([
           api
             .get<Paginated<Streak>>("/gamification/streaks/")
@@ -83,9 +81,6 @@ function Dashboard() {
               "/progress/chapter-progress/?ordering=-last_accessed"
             )
             .catch(() => null),
-          api
-            .get<{ id: number }[]>("/progress/review-cards/due/")
-            .catch(() => null),
         ]);
       if (cancelled) return;
 
@@ -100,7 +95,6 @@ function Dashboard() {
         courses: (courses?.results ?? [])
           .filter((c) => c.completion_percentage < 100)
           .slice(0, 3),
-        dueReviews: due?.length ?? 0,
       });
     })();
     return () => {
@@ -178,29 +172,6 @@ function Dashboard() {
             </div>
           ))}
         </div>
-        {/* Review queue — spaced-repetition cards due now */}
-        {data !== null && data.dueReviews > 0 && (
-          <Link
-            href="/practice"
-            className="flex items-center gap-4 rounded-2xl border border-accent/30 bg-accent-soft p-5 shadow-card transition-transform hover:-translate-y-0.5"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
-              <RotateCcw size={19} />
-            </span>
-            <span className="flex-1">
-              <span className="block text-[15px] font-semibold tracking-tight">
-                {data.dueReviews} card{data.dueReviews === 1 ? "" : "s"} due for
-                review
-              </span>
-              <span className="block text-[13px] text-ink-secondary">
-                Spaced repetition — review them before they lapse
-              </span>
-            </span>
-            <ArrowRight size={18} className="text-accent" />
-          </Link>
-        )}
-
-        {/* 
         {/* Today's goal */}
         <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <div className="flex items-center justify-between">
