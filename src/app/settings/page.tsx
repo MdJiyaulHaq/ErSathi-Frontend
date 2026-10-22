@@ -66,6 +66,59 @@ const SECTIONS = [
 const INPUT =
   "h-11 w-full rounded-xl border border-line bg-background px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent placeholder:text-ink-tertiary";
 
+/** Calling codes in the phone picker — Nepal first, then alphabetical.
+ *  Typing a leading + in the field bypasses the picker for any
+ *  unlisted country (the API normalizes to E.164 either way). */
+const COUNTRY_CODES = [
+  { code: "+977", flag: "🇳🇵" },
+  { code: "+61", flag: "��" },
+  { code: "+880", flag: "🇧🇩" },
+  { code: "+973", flag: "🇧🇭" },
+  { code: "+975", flag: "🇧🇹" },
+  { code: "+55", flag: "🇧🇷" },
+  { code: "+1CA", flag: "🇨🇦" },
+  { code: "+86", flag: "🇨🇳" },
+  { code: "+20", flag: "🇪🇬" },
+  { code: "+33", flag: "🇫🇷" },
+  { code: "+49", flag: "🇩🇪" },
+  { code: "+852", flag: "🇭🇰" },
+  { code: "+91", flag: "🇮🇳" },
+  { code: "+62", flag: "🇮🇩" },
+  { code: "+353", flag: "🇮🇪" },
+  { code: "+972", flag: "🇮🇱" },
+  { code: "+39", flag: "🇮🇹" },
+  { code: "+81", flag: "🇯🇵" },
+  { code: "+254", flag: "🇰🇪" },
+  { code: "+965", flag: "🇰🇼" },
+  { code: "+60", flag: "🇲🇾" },
+  { code: "+960", flag: "🇲🇻" },
+  { code: "+52", flag: "🇲🇽" },
+  { code: "+95", flag: "🇲🇲" },
+  { code: "+31", flag: "🇳🇱" },
+  { code: "+64", flag: "🇳🇿" },
+  { code: "+234", flag: "🇳🇬" },
+  { code: "+968", flag: "🇴🇲" },
+  { code: "+92", flag: "🇵🇰" },
+  { code: "+63", flag: "🇵🇭" },
+  { code: "+974", flag: "🇶🇦" },
+  { code: "+7", flag: "�🇺" },
+  { code: "+966", flag: "🇸�🇦" },
+  { code: "+65", flag: "�🇬" },
+  { code: "+27", flag: "🇿🇦" },
+  { code: "+82", flag: "🇰🇷" },
+  { code: "+34", flag: "�🇪🇸" },
+  { code: "+94", flag: "🇱🇰" },
+  { code: "+41", flag: "��" },
+  { code: "+886", flag: "🇹🇼" },
+  { code: "+66", flag: "🇹🇭" },
+  { code: "+90", flag: "🇹🇷" },
+  { code: "+971", flag: "🇦🇪" },
+  { code: "+380", flag: "🇺🇦" },
+  { code: "+44", flag: "🇬🇧" },
+  { code: "+1", flag: "🇺🇸" },
+  { code: "+84", flag: "🇻🇳" },
+] as const;
+
 function Section({
   icon: Icon,
   title,
@@ -181,7 +234,8 @@ function Settings() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [university, setUniversity] = useState("");
-  const [phone, setPhone] = useState("");
+  const [countryCode, setCountryCode] = useState("+977");
+  const [phoneLocal, setPhoneLocal] = useState("");
 
   // stream
   const [fields, setFields] = useState<StudyField[]>([]);
@@ -221,7 +275,15 @@ function Settings() {
           setFirstName(p.first_name);
           setLastName(p.last_name);
           setUniversity(p.university);
-          setPhone(p.phone);
+          // Stored E.164 -> split back into calling code + local digits.
+          const rawPhone = p.phone ?? "";
+          const cc = COUNTRY_CODES.find((c) =>
+            rawPhone.startsWith(c.code.replace(/CA$/, ""))
+          );
+          setCountryCode(cc?.code ?? "+977");
+          setPhoneLocal(
+            cc ? rawPhone.slice(cc.code.replace(/CA$/, "").length) : rawPhone
+          );
           setInstant(p.show_feedback_immediately);
           setSessionLen(p.practice_question_count);
           setProgramId(p.program);
@@ -354,7 +416,14 @@ function Settings() {
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         university: university.trim(),
-        phone: phone.trim(),
+        // Leading + = full E.164 typed by hand (unlisted country);
+        // otherwise compose picker code + local digits.
+        phone: phoneLocal.trim()
+          ? phoneLocal.trim().startsWith("+")
+            ? phoneLocal.trim()
+            : countryCode.replace(/CA$/, "") +
+              phoneLocal.replace(/\D/g, "")
+          : "",
       });
       setProfile(updated);
       setNote({ key: "profile", ok: true, text: "Profile saved." });
@@ -362,7 +431,7 @@ function Settings() {
       setNote({
         key: "profile",
         ok: false,
-        text: "Could not save — check the phone format (+97798XXXXXXXX).",
+        text: "Could not save — check your details and try again.",
       });
     }
     setBusy(null);
@@ -576,12 +645,35 @@ function Settings() {
               />
             </FieldRow>
             <FieldRow label="Phone">
-              <input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className={INPUT}
-                placeholder="+97798XXXXXXXX"
-              />
+              <div className="flex gap-2">
+                <select
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  aria-label="Country code"
+                  className="h-11 shrink-0 rounded-xl border border-line bg-background px-2 text-[14px] text-ink outline-none transition-colors focus:border-accent"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} {c.code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={phoneLocal}
+                  onChange={(e) =>
+                    // Digits only — a leading + is kept as the
+                    // escape hatch for unlisted countries.
+                    setPhoneLocal(
+                      e.target.value
+                        .replace(/[^\d+]/g, "")
+                        .replace(/(?!^)\+/g, "")
+                    )
+                  }
+                  inputMode="tel"
+                  className={INPUT}
+                  placeholder="98XXXXXXXX"
+                />
+              </div>
             </FieldRow>
             {note?.key === "profile" && (
               <div className="sm:col-span-2">
