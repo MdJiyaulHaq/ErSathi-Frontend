@@ -9,6 +9,7 @@ import {
   Camera,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   GraduationCap,
   Info,
   Loader2,
@@ -67,56 +68,57 @@ const INPUT =
   "h-11 w-full rounded-xl border border-line bg-background px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent placeholder:text-ink-tertiary";
 
 /** Calling codes in the phone picker — Nepal first, then alphabetical.
+ *  ISO codes over flag emoji (flags render as ?? on some platforms).
  *  Typing a leading + in the field bypasses the picker for any
  *  unlisted country (the API normalizes to E.164 either way). */
 const COUNTRY_CODES = [
-  { code: "+977", flag: "🇳🇵" },
-  { code: "+61", flag: "��" },
-  { code: "+880", flag: "🇧🇩" },
-  { code: "+973", flag: "🇧🇭" },
-  { code: "+975", flag: "🇧🇹" },
-  { code: "+55", flag: "🇧🇷" },
-  { code: "+1CA", flag: "🇨🇦" },
-  { code: "+86", flag: "🇨🇳" },
-  { code: "+20", flag: "🇪🇬" },
-  { code: "+33", flag: "🇫🇷" },
-  { code: "+49", flag: "🇩🇪" },
-  { code: "+852", flag: "🇭🇰" },
-  { code: "+91", flag: "🇮🇳" },
-  { code: "+62", flag: "🇮🇩" },
-  { code: "+353", flag: "🇮🇪" },
-  { code: "+972", flag: "🇮🇱" },
-  { code: "+39", flag: "🇮🇹" },
-  { code: "+81", flag: "🇯🇵" },
-  { code: "+254", flag: "🇰🇪" },
-  { code: "+965", flag: "🇰🇼" },
-  { code: "+60", flag: "🇲🇾" },
-  { code: "+960", flag: "🇲🇻" },
-  { code: "+52", flag: "🇲🇽" },
-  { code: "+95", flag: "🇲🇲" },
-  { code: "+31", flag: "🇳🇱" },
-  { code: "+64", flag: "🇳🇿" },
-  { code: "+234", flag: "🇳🇬" },
-  { code: "+968", flag: "🇴🇲" },
-  { code: "+92", flag: "🇵🇰" },
-  { code: "+63", flag: "🇵🇭" },
-  { code: "+974", flag: "🇶🇦" },
-  { code: "+7", flag: "�🇺" },
-  { code: "+966", flag: "🇸�🇦" },
-  { code: "+65", flag: "�🇬" },
-  { code: "+27", flag: "🇿🇦" },
-  { code: "+82", flag: "🇰🇷" },
-  { code: "+34", flag: "�🇪🇸" },
-  { code: "+94", flag: "🇱🇰" },
-  { code: "+41", flag: "��" },
-  { code: "+886", flag: "🇹🇼" },
-  { code: "+66", flag: "🇹🇭" },
-  { code: "+90", flag: "🇹🇷" },
-  { code: "+971", flag: "🇦🇪" },
-  { code: "+380", flag: "🇺🇦" },
-  { code: "+44", flag: "🇬🇧" },
-  { code: "+1", flag: "🇺🇸" },
-  { code: "+84", flag: "🇻🇳" },
+  { dial: "+977", iso: "NP" },
+  { dial: "+61", iso: "AU" },
+  { dial: "+880", iso: "BD" },
+  { dial: "+973", iso: "BH" },
+  { dial: "+975", iso: "BT" },
+  { dial: "+55", iso: "BR" },
+  { dial: "+1", iso: "CA" },
+  { dial: "+86", iso: "CN" },
+  { dial: "+20", iso: "EG" },
+  { dial: "+33", iso: "FR" },
+  { dial: "+49", iso: "DE" },
+  { dial: "+852", iso: "HK" },
+  { dial: "+91", iso: "IN" },
+  { dial: "+62", iso: "ID" },
+  { dial: "+353", iso: "IE" },
+  { dial: "+972", iso: "IL" },
+  { dial: "+39", iso: "IT" },
+  { dial: "+81", iso: "JP" },
+  { dial: "+254", iso: "KE" },
+  { dial: "+965", iso: "KW" },
+  { dial: "+60", iso: "MY" },
+  { dial: "+960", iso: "MV" },
+  { dial: "+52", iso: "MX" },
+  { dial: "+95", iso: "MM" },
+  { dial: "+31", iso: "NL" },
+  { dial: "+64", iso: "NZ" },
+  { dial: "+234", iso: "NG" },
+  { dial: "+968", iso: "OM" },
+  { dial: "+92", iso: "PK" },
+  { dial: "+63", iso: "PH" },
+  { dial: "+974", iso: "QA" },
+  { dial: "+7", iso: "RU" },
+  { dial: "+966", iso: "SA" },
+  { dial: "+65", iso: "SG" },
+  { dial: "+27", iso: "ZA" },
+  { dial: "+82", iso: "KR" },
+  { dial: "+34", iso: "ES" },
+  { dial: "+94", iso: "LK" },
+  { dial: "+41", iso: "CH" },
+  { dial: "+886", iso: "TW" },
+  { dial: "+66", iso: "TH" },
+  { dial: "+90", iso: "TR" },
+  { dial: "+971", iso: "AE" },
+  { dial: "+380", iso: "UA" },
+  { dial: "+44", iso: "GB" },
+  { dial: "+1", iso: "US" },
+  { dial: "+84", iso: "VN" },
 ] as const;
 
 function Section({
@@ -178,6 +180,77 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
+/** Custom dropdown — native select can't cap visible rows, and its
+ *  caret overflows small padding. Scrolls, ~10 rows visible. */
+function CountrySelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (iso: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const current =
+    COUNTRY_CODES.find((c) => c.iso === value) ?? COUNTRY_CODES[0];
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Country calling code"
+        aria-expanded={open}
+        className="flex h-11 w-28 items-center justify-between gap-1.5 rounded-xl border border-line bg-background pl-3 pr-2 text-[14px] text-ink outline-none transition-colors focus:border-accent"
+      >
+        <span className="truncate">
+          {current.iso} {current.dial}
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-ink-tertiary transition-transform",
+            open && "rotate-180"
+          )}
+        />
+      </button>
+      {open && (
+        <ul className="absolute z-40 mt-1 max-h-[360px] w-44 overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-raised">
+          {COUNTRY_CODES.map((c) => (
+            <li key={c.iso}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(c.iso);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center px-3 py-2 text-left text-[14px] transition-colors",
+                  c.iso === value
+                    ? "text-accent"
+                    : "text-ink hover:bg-accent-soft"
+                )}
+              >
+                {c.iso} {c.dial}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Eased ~0.8s scroll — slower/softer than the native smooth scroll.
     Returns a cancel function; onDone fires on completion or cancel. */
 function animateScrollTo(id: string, onDone?: () => void) {
@@ -234,7 +307,7 @@ function Settings() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [university, setUniversity] = useState("");
-  const [countryCode, setCountryCode] = useState("+977");
+  const [countryIso, setCountryIso] = useState("NP");
   const [phoneLocal, setPhoneLocal] = useState("");
 
   // stream
@@ -278,12 +351,10 @@ function Settings() {
           // Stored E.164 -> split back into calling code + local digits.
           const rawPhone = p.phone ?? "";
           const cc = COUNTRY_CODES.find((c) =>
-            rawPhone.startsWith(c.code.replace(/CA$/, ""))
+            rawPhone.startsWith(c.dial)
           );
-          setCountryCode(cc?.code ?? "+977");
-          setPhoneLocal(
-            cc ? rawPhone.slice(cc.code.replace(/CA$/, "").length) : rawPhone
-          );
+          setCountryIso(cc?.iso ?? "NP");
+          setPhoneLocal(cc ? rawPhone.slice(cc.dial.length) : rawPhone);
           setInstant(p.show_feedback_immediately);
           setSessionLen(p.practice_question_count);
           setProgramId(p.program);
@@ -421,8 +492,8 @@ function Settings() {
         phone: phoneLocal.trim()
           ? phoneLocal.trim().startsWith("+")
             ? phoneLocal.trim()
-            : countryCode.replace(/CA$/, "") +
-              phoneLocal.replace(/\D/g, "")
+            : (COUNTRY_CODES.find((c) => c.iso === countryIso)?.dial ??
+                "+977") + phoneLocal.replace(/\D/g, "")
           : "",
       });
       setProfile(updated);
@@ -646,18 +717,10 @@ function Settings() {
             </FieldRow>
             <FieldRow label="Phone">
               <div className="flex gap-2">
-                <select
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                  aria-label="Country code"
-                  className="h-11 shrink-0 rounded-xl border border-line bg-background px-2 text-[14px] text-ink outline-none transition-colors focus:border-accent"
-                >
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.flag} {c.code}
-                    </option>
-                  ))}
-                </select>
+                <CountrySelect
+                  value={countryIso}
+                  onChange={setCountryIso}
+                />
                 <input
                   value={phoneLocal}
                   onChange={(e) =>
