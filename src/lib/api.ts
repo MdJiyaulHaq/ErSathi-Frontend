@@ -250,8 +250,8 @@ export interface QuestionAttempt {
 }
 
 export interface BookmarkedItem {
-  id: number;
-  user: number;
+  id: string; // UUID — external-facing tables use uuid PKs
+  user: string;
   content_type: number;
   object_id: number;
   target_model: string;
@@ -282,7 +282,7 @@ export async function createBookmark(
   });
 }
 
-export async function removeBookmark(id: number): Promise<void> {
+export async function removeBookmark(id: string): Promise<void> {
   return api.delete<void>(`/bookmarks/${id}/`);
 }
 
@@ -366,7 +366,7 @@ export async function setPassword(
 
 export interface StudentProfile {
   id: number;
-  user_id: number;
+  user_id: string; // core.User is now UUID
   program: number;
   program_name: string;
   field_name: string;

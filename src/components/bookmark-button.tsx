@@ -17,7 +17,7 @@ export function BookmarkButton({
   objectId: number;
   className?: string;
 }) {
-  const [bookmarkId, setBookmarkId] = useState<number | null>(null);
+  const [bookmarkId, setBookmarkId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 

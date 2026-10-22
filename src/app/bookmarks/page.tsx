@@ -39,7 +39,7 @@ function Bookmarks() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [removing, setRemoving] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -65,7 +65,7 @@ function Bookmarks() {
     }
   }
 
-  async function remove(id: number) {
+  async function remove(id: string) {
     setRemoving(id);
     try {
       await api.delete(`/bookmarks/${id}/`);
