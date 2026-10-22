@@ -21,6 +21,7 @@ import {
   Streak,
   TodayProgress,
 } from "@/lib/api";
+import { initialsOf } from "@/lib/initials";
 
 interface DashboardData {
   streak: Streak | null;
@@ -325,6 +326,18 @@ function Dashboard() {
                     >
                       {i + 1}
                     </span>
+                    {row.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={row.avatar_url}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[11px] font-semibold text-ink-secondary">
+                        {initialsOf(row.user_name)}
+                      </span>
+                    )}
                     <span
                       className={`flex-1 text-[15px] ${
                         you ? "font-semibold text-accent" : "font-medium"
