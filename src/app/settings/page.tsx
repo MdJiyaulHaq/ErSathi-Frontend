@@ -1,28 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ALargeSmall,
+  Bell,
   BookOpen,
+  CheckCheck,
   CheckCircle2,
   GraduationCap,
+  Info,
   Loader2,
   Lock,
+  LogOut,
   Monitor,
   Moon,
   Sun,
   Stethoscope,
+  User,
   UserCog,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { AuthGate } from "@/components/auth-gate";
+import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
+  api,
   createStudentProfile,
   Field as StudyField,
   getMyProfile,
   listFields,
   listPrograms,
+  logout,
+  NotificationItem,
+  Paginated,
   Program,
   setPassword,
   StudentProfile,
@@ -38,6 +48,17 @@ import {
   ThemePref,
 } from "@/lib/ui-prefs";
 
+/** Settings sections — single source of truth for the nav rail,
+    scrollspy, and page layout. Add a section here and give its
+    <Section id={...}> the matching id. */
+const SECTIONS = [
+  { id: "profile", label: "Account", Icon: User },
+  { id: "stream", label: "Learning", Icon: BookOpen },
+  { id: "notifications", label: "Notifications", Icon: Bell },
+  { id: "appearance", label: "Appearance", Icon: Monitor },
+  { id: "about", label: "About", Icon: Info },
+] as const;
+
 const INPUT =
   "h-11 w-full rounded-xl border border-line bg-background px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent placeholder:text-ink-tertiary";
 
@@ -45,15 +66,20 @@ function Section({
   icon: Icon,
   title,
   hint,
+  id,
   children,
 }: {
   icon: typeof UserCog;
   title: string;
   hint: string;
+  id?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+    <section
+      id={id}
+      className="scroll-mt-20 rounded-2xl border border-line bg-surface p-5 shadow-card"
+    >
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
           <Icon size={17} />
@@ -68,6 +94,24 @@ function Section({
   );
 }
 
+/** Small-caps group label, like iOS/macOS settings groups. */
+function Group({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <h2 className="mb-2.5 px-1 text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">
+        {label}
+      </h2>
+      <div className="flex flex-col gap-3">{children}</div>
+    </div>
+  );
+}
+
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block text-[13px] font-medium text-ink-secondary">
@@ -75,6 +119,32 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
       <div className="mt-1.5">{children}</div>
     </label>
   );
+}
+
+/** Eased ~0.8s scroll — slower/softer than the native smooth scroll.
+    Returns a cancel function; onDone fires on completion or cancel. */
+function animateScrollTo(id: string, onDone?: () => void) {
+  const el = document.getElementById(id);
+  if (!el) return () => {};
+  const start = window.scrollY;
+  // el.top + start = document position; target minus start = distance.
+  const target = el.getBoundingClientRect().top + start - 88;
+  const dist = target - start;
+  const dur = Math.min(900, 400 + Math.abs(dist) * 0.35);
+  const t0 = performance.now();
+  let raf = 0;
+  const step = (t: number) => {
+    const p = Math.min(1, (t - t0) / dur);
+    const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    window.scrollTo(0, start + dist * ease);
+    if (p < 1) raf = requestAnimationFrame(step);
+    else onDone?.();
+  };
+  raf = requestAnimationFrame(step);
+  return () => {
+    cancelAnimationFrame(raf);
+    onDone?.();
+  };
 }
 
 function Note({ ok, text }: { ok: boolean; text: string }) {
@@ -91,8 +161,15 @@ function Note({ ok, text }: { ok: boolean; text: string }) {
 }
 
 function Settings() {
+  const router = useRouter();
+  const user = useAuth();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [activeSection, setActiveSection] = useState("profile");
+  const [unread, setUnread] = useState<number | null>(null);
+  // Muted while a rail click drives the scroll — the clicked section
+  // lands above the 40% probe, so the spy would revert the highlight.
+  const spyOn = useRef(true);
 
   // profile fields
   const [firstName, setFirstName] = useState("");
@@ -108,6 +185,7 @@ function Settings() {
 
   // prefs
   const [instant, setInstant] = useState(true);
+  const [sessionLen, setSessionLen] = useState(10);
 
   // appearance — device-level prefs, applied instantly on click.
   // Lazy initializers read localStorage (helpers default safely on
@@ -139,6 +217,7 @@ function Settings() {
           setUniversity(p.university);
           setPhone(p.phone);
           setInstant(p.show_feedback_immediately);
+          setSessionLen(p.practice_question_count);
           setProgramId(p.program);
         }
       })
@@ -147,7 +226,68 @@ function Settings() {
     listFields()
       .then(setFields)
       .catch(() => {});
+    api
+      .get<Paginated<NotificationItem>>("/notifications/")
+      .then((r) => setUnread(r.results.filter((n) => !n.is_read).length))
+      .catch(() => setUnread(null));
   }, []);
+
+  // Scrollspy — each section owns the band [its top, next section's
+  // top). A probe at 40% of the viewport picks whichever band it
+  // sits in, so sections highlight based on what's actually in
+  // view regardless of section size or scroll extent.
+  useEffect(() => {
+    if (!loaded) return;
+    const ids = SECTIONS.map((s) => s.id);
+    const spy = () => {
+      if (!spyOn.current) return;
+      const probe = window.scrollY + window.innerHeight * 0.4;
+      let current = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top + window.scrollY <= probe) {
+          current = id;
+        }
+      }
+      setActiveSection(current);
+    };
+    spy();
+    window.addEventListener("scroll", spy, { passive: true });
+    window.addEventListener("resize", spy);
+    return () => {
+      window.removeEventListener("scroll", spy);
+      window.removeEventListener("resize", spy);
+    };
+  }, [loaded]);
+
+  function scrollToSection(e: React.MouseEvent, id: string) {
+    e.preventDefault();
+    setActiveSection(id); // pin the highlight for the clicked item
+    spyOn.current = false;
+    history.replaceState(null, "", `#${id}`);
+    const finish = () => {
+      spyOn.current = true;
+      window.removeEventListener("wheel", userStop);
+      window.removeEventListener("touchmove", userStop);
+    };
+    const cancel = animateScrollTo(id, finish);
+    // If the user grabs the scroll mid-animation, hand control back.
+    const userStop = () => cancel();
+    window.addEventListener("wheel", userStop, { once: true });
+    window.addEventListener("touchmove", userStop, { once: true });
+  }
+
+  async function markAllRead() {
+    setBusy("notif");
+    try {
+      await api.post("/notifications/mark_all_read/");
+      setUnread(0);
+      setNote({ key: "notif", ok: true, text: "All notifications read." });
+    } catch {
+      setNote({ key: "notif", ok: false, text: "Could not update." });
+    }
+    setBusy(null);
+  }
 
   function chooseTheme(t: ThemePref) {
     setThemePref(t);
@@ -243,6 +383,7 @@ function Settings() {
       }
       const updated = await updateMyProfile({
         show_feedback_immediately: instant,
+        practice_question_count: sessionLen,
       });
       setProfile(updated);
       setNote({ key: "prefs", ok: true, text: "Preference saved." });
@@ -250,6 +391,12 @@ function Settings() {
       setNote({ key: "prefs", ok: false, text: "Could not save preference." });
     }
     setBusy(null);
+  }
+
+  function signOut() {
+    logout()
+      .catch(() => {})
+      .finally(() => router.push("/login"));
   }
 
   async function savePassword(e: React.FormEvent) {
@@ -293,19 +440,48 @@ function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-4xl">
       <h1 className="text-[24px] font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 text-[14px] text-ink-secondary">
         Account, study stream, and practice preferences
       </p>
 
-      <div className="mt-6 flex flex-col gap-4">
+      <div className="mt-6 grid gap-5 lg:grid-cols-[150px_minmax(0,1fr)]">
+        {/* In-page nav rail — desktop only */}
+        <nav className="hidden lg:block" aria-label="Settings sections">
+          <div className="sticky top-20 flex flex-col gap-1">
+            {SECTIONS.map(({ id, label, Icon }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                onClick={(e) => scrollToSection(e, id)}
+                aria-current={activeSection === id ? "true" : undefined}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
+                  activeSection === id
+                    ? "bg-accent-soft text-accent"
+                    : "text-ink-secondary hover:bg-surface-raised hover:text-ink"
+                )}
+              >
+                <Icon size={15} />
+                {label}
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        <div className="flex flex-col gap-7">
+          <Group label="Account">
         {/* ---- Profile ---- */}
         <Section
+          id="profile"
           icon={UserCog}
           title="Profile"
           hint="How your name and details appear"
         >
+          <p className="-mt-1 mb-3 text-[13px] text-ink-tertiary">
+            @{user?.username} · {user?.email}
+          </p>
           <form onSubmit={saveProfile} className="grid gap-3 sm:grid-cols-2">
             <FieldRow label="First name">
               <input
@@ -359,8 +535,76 @@ function Settings() {
           </form>
         </Section>
 
+        {/* ---- Password ---- */}
+        <Section
+          id="password"
+          icon={Lock}
+          title="Password"
+          hint="Change your sign-in password"
+        >
+          <form onSubmit={savePassword} className="grid gap-3">
+            <FieldRow label="Current password">
+              <input
+                type="password"
+                value={currentPw}
+                onChange={(e) => setCurrentPw(e.target.value)}
+                autoComplete="current-password"
+                required
+                className={INPUT}
+              />
+            </FieldRow>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldRow label="New password">
+                <input
+                  type="password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  className={INPUT}
+                />
+              </FieldRow>
+              <FieldRow label="Confirm new password">
+                <input
+                  type="password"
+                  value={confirmPw}
+                  onChange={(e) => setConfirmPw(e.target.value)}
+                  autoComplete="new-password"
+                  required
+                  className={INPUT}
+                />
+              </FieldRow>
+            </div>
+            {note?.key === "pw" && <Note ok={note.ok} text={note.text} />}
+            <button
+              type="submit"
+              disabled={busy === "pw"}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
+            >
+              {busy === "pw" && <Loader2 size={16} className="animate-spin" />}
+              Update password
+            </button>
+          </form>
+        </Section>
+
+        {/* ---- Sign out ---- */}
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <button
+            type="button"
+            onClick={signOut}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-[15px] font-semibold text-danger transition-colors hover:bg-danger/20 sm:w-auto sm:px-6"
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
+        </div>
+          </Group>
+
+          <Group label="Learning">
         {/* ---- Study stream ---- */}
         <Section
+          id="stream"
           icon={BookOpen}
           title="Study stream"
           hint="Subjects and chapters shown to you"
@@ -434,11 +678,140 @@ function Settings() {
           </form>
         </Section>
 
-        {/* ---- Appearance ---- */}
+        {/* ---- Practice ---- */}
         <Section
+          id="practice"
+          icon={Zap}
+          title="Practice"
+          hint="How sessions draw and grade questions"
+        >
+          <form onSubmit={savePrefs}>
+            <div className="grid gap-2">
+              {[
+                {
+                  value: true,
+                  title: "Instant feedback",
+                  hint: "See the correct answer right after each question",
+                },
+                {
+                  value: false,
+                  title: "Results at the end",
+                  hint: "Answer all questions, then review the scorecard",
+                },
+              ].map((opt) => (
+                <button
+                  type="button"
+                  key={String(opt.value)}
+                  onClick={() => setInstant(opt.value)}
+                  aria-pressed={instant === opt.value}
+                  className={cn(
+                    "flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors",
+                    instant === opt.value
+                      ? "border-accent bg-accent-soft"
+                      : "border-line bg-background hover:border-accent/50"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                      instant === opt.value
+                        ? "border-accent bg-accent text-accent-text"
+                        : "border-line bg-surface"
+                    )}
+                  >
+                    {instant === opt.value && <CheckCircle2 size={12} />}
+                  </span>
+                  <span>
+                    <span className="block text-[14px] font-semibold">
+                      {opt.title}
+                    </span>
+                    <span className="block text-[12px] text-ink-secondary">
+                      {opt.hint}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 mb-2 text-[13px] font-medium text-ink-secondary">
+              Questions per session
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[5, 10, 15, 20, 25].map((n) => (
+                <button
+                  type="button"
+                  key={n}
+                  onClick={() => setSessionLen(n)}
+                  aria-pressed={sessionLen === n}
+                  className={cn(
+                    "h-9 min-w-11 rounded-lg border px-3 text-[14px] font-semibold transition-colors",
+                    sessionLen === n
+                      ? "border-accent bg-accent-soft text-accent"
+                      : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
+                  )}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            {note?.key === "prefs" && <Note ok={note.ok} text={note.text} />}
+            <button
+              type="submit"
+              disabled={busy === "prefs"}
+              className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
+            >
+              {busy === "prefs" && (
+                <Loader2 size={16} className="animate-spin" />
+              )}
+              Save preference
+            </button>
+          </form>
+        </Section>
+          </Group>
+
+          <Group label="Notifications">
+        <Section
+          id="notifications"
+          icon={Bell}
+          title="Notifications"
+          hint="Unread updates and reminders"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[14px] text-ink-secondary">
+              {unread === null ? (
+                "Couldn't load notifications"
+              ) : unread === 0 ? (
+                "You're all caught up"
+              ) : (
+                <>
+                  <span className="font-semibold text-ink">{unread}</span>{" "}
+                  unread notification{unread === 1 ? "" : "s"}
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={markAllRead}
+              disabled={busy === "notif" || !unread}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line bg-background px-4 text-[14px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+            >
+              {busy === "notif" ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <CheckCheck size={15} />
+              )}
+              Mark all read
+            </button>
+          </div>
+          {note?.key === "notif" && <Note ok={note.ok} text={note.text} />}
+        </Section>
+          </Group>
+
+          <Group label="Appearance">
+        <Section
+          id="appearance"
           icon={Monitor}
-          title="Appearance"
-          hint="Theme and text size for this device"
+          title="Theme & text"
+          hint="Applied instantly, remembered on this device"
         >
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -494,125 +867,30 @@ function Settings() {
             ))}
           </div>
         </Section>
+          </Group>
 
-        {/* ---- Practice preferences ---- */}
-        <Section
-          icon={Zap}
-          title="Practice"
-          hint="How feedback is shown during a session"
+          <Group label="About">
+        <div
+          id="about"
+          className="scroll-mt-20 rounded-2xl border border-line bg-surface p-5 shadow-card"
         >
-          <form onSubmit={savePrefs}>
-            <div className="grid gap-2">
-              {[
-                {
-                  value: true,
-                  title: "Instant feedback",
-                  hint: "See the correct answer right after each question",
-                },
-                {
-                  value: false,
-                  title: "Results at the end",
-                  hint: "Answer all questions, then review the scorecard",
-                },
-              ].map((opt) => (
-                <button
-                  type="button"
-                  key={String(opt.value)}
-                  onClick={() => setInstant(opt.value)}
-                  aria-pressed={instant === opt.value}
-                  className={cn(
-                    "flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors",
-                    instant === opt.value
-                      ? "border-accent bg-accent-soft"
-                      : "border-line bg-background hover:border-accent/50"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                      instant === opt.value
-                        ? "border-accent bg-accent text-accent-text"
-                        : "border-line bg-surface"
-                    )}
-                  >
-                    {instant === opt.value && <CheckCircle2 size={12} />}
-                  </span>
-                  <span>
-                    <span className="block text-[14px] font-semibold">
-                      {opt.title}
-                    </span>
-                    <span className="block text-[12px] text-ink-secondary">
-                      {opt.hint}
-                    </span>
-                  </span>
-                </button>
-              ))}
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <GraduationCap size={17} />
+            </span>
+            <div>
+              <h2 className="text-[15px] font-semibold">ErSathi</h2>
+              <p className="text-[12px] text-ink-secondary">
+                Exam-prep companion for engineering & medical entrance
+              </p>
             </div>
-            {note?.key === "prefs" && <Note ok={note.ok} text={note.text} />}
-            <button
-              type="submit"
-              disabled={busy === "prefs"}
-              className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy === "prefs" && (
-                <Loader2 size={16} className="animate-spin" />
-              )}
-              Save preference
-            </button>
-          </form>
-        </Section>
-
-        {/* ---- Security ---- */}
-        <Section
-          icon={Lock}
-          title="Password"
-          hint="Change your sign-in password"
-        >
-          <form onSubmit={savePassword} className="grid gap-3">
-            <FieldRow label="Current password">
-              <input
-                type="password"
-                value={currentPw}
-                onChange={(e) => setCurrentPw(e.target.value)}
-                autoComplete="current-password"
-                required
-                className={INPUT}
-              />
-            </FieldRow>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FieldRow label="New password">
-                <input
-                  type="password"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  className={INPUT}
-                />
-              </FieldRow>
-              <FieldRow label="Confirm new password">
-                <input
-                  type="password"
-                  value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                  className={INPUT}
-                />
-              </FieldRow>
-            </div>
-            {note?.key === "pw" && <Note ok={note.ok} text={note.text} />}
-            <button
-              type="submit"
-              disabled={busy === "pw"}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy === "pw" && <Loader2 size={16} className="animate-spin" />}
-              Update password
-            </button>
-          </form>
-        </Section>
+          </div>
+          <p className="mt-4 text-[13px] text-ink-tertiary">
+            Version 0.1.0 · dev build
+          </p>
+        </div>
+          </Group>
+        </div>
       </div>
     </div>
   );

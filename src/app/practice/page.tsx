@@ -98,6 +98,7 @@ function Practice() {
         })
       )
       .catch(() => setStage("picker"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   function loadSubjects(nextMode: PickMode) {
@@ -131,7 +132,10 @@ function Practice() {
     setScore({ correct: 0, answered: 0 });
     setHistory([]);
     setStage("session");
-    practiceQuestions({ count: 10, ...nextScope })
+    practiceQuestions({
+      count: profile?.practice_question_count ?? 10,
+      ...nextScope,
+    })
       .then(setQuestions)
       .catch(() => setQuestions([]));
   }

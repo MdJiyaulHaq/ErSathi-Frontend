@@ -31,6 +31,7 @@ const NAV = [
 const SIDEBAR_NAV = [
   ...NAV.slice(0, 4),
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
+  { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
 function NavItem({
@@ -84,9 +85,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
-        <Link href="/" className="mb-8 flex items-center gap-2.5 px-3">
+      {/* Desktop sidebar — fixed so it always spans the full viewport,
+          even when page zoom shrinks 100vh */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
+        <Link href="/" className="mb-6 flex items-center gap-2.5 px-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent">
             <GraduationCap size={20} className="text-accent-text" />
           </span>
@@ -110,8 +112,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Main column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Main column — padded to clear the fixed sidebar */}
+      <div className="flex min-w-0 flex-1 flex-col md:pl-60">
         {/* Glass topbar */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface/80 px-4 backdrop-blur-xl md:px-6">
           <Link

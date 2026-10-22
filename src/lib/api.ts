@@ -295,6 +295,7 @@ export interface StudentProfilePatch {
   university?: string;
   phone?: string;
   show_feedback_immediately?: boolean;
+  practice_question_count?: number;
 }
 
 export async function updateMyProfile(
@@ -321,6 +322,7 @@ export interface StudentProfile {
   program_name: string;
   field_name: string;
   show_feedback_immediately: boolean;
+  practice_question_count: number;
   first_name: string;
   last_name: string;
   university: string;
