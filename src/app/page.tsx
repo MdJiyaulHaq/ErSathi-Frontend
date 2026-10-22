@@ -7,7 +7,7 @@ import {
   Flame,
   Medal,
   Play,
-  Sparkles,
+  RotateCcw,
   Target,
   Zap,
 } from "lucide-react";
@@ -29,6 +29,7 @@ interface DashboardData {
   weeklyRank: number | null;
   leaders: LeaderboardRow[];
   courses: ChapterProgress[];
+  dueReviews: number;
 }
 
 function greeting(name: string) {
@@ -58,29 +59,33 @@ function Dashboard() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const [streaks, today, allTime, weekly, courses] = await Promise.all([
-        api
-          .get<Paginated<Streak>>("/gamification/streaks/")
-          .catch(() => null),
-        api
-          .get<TodayProgress>("/progress/study-goals/today/")
-          .catch(() => null),
-        api
-          .get<Paginated<LeaderboardRow>>(
-            `/gamification/leaderboard/?period=all_time&user=${user.id}`
-          )
-          .catch(() => null),
-        api
-          .get<Paginated<LeaderboardRow>>(
-            "/gamification/leaderboard/?period=weekly"
-          )
-          .catch(() => null),
-        api
-          .get<Paginated<ChapterProgress>>(
-            "/progress/chapter-progress/?ordering=-last_accessed"
-          )
-          .catch(() => null),
-      ]);
+      const [streaks, today, allTime, weekly, courses, due] =
+        await Promise.all([
+          api
+            .get<Paginated<Streak>>("/gamification/streaks/")
+            .catch(() => null),
+          api
+            .get<TodayProgress>("/progress/study-goals/today/")
+            .catch(() => null),
+          api
+            .get<Paginated<LeaderboardRow>>(
+              `/gamification/leaderboard/?period=all_time&user=${user.id}`
+            )
+            .catch(() => null),
+          api
+            .get<Paginated<LeaderboardRow>>(
+              "/gamification/leaderboard/?period=weekly"
+            )
+            .catch(() => null),
+          api
+            .get<Paginated<ChapterProgress>>(
+              "/progress/chapter-progress/?ordering=-last_accessed"
+            )
+            .catch(() => null),
+          api
+            .get<{ id: number }[]>("/progress/review-cards/due/")
+            .catch(() => null),
+        ]);
       if (cancelled) return;
 
       const weeklyRows = weekly?.results ?? [];
@@ -94,6 +99,7 @@ function Dashboard() {
         courses: (courses?.results ?? [])
           .filter((c) => c.completion_percentage < 100)
           .slice(0, 3),
+        dueReviews: due?.length ?? 0,
       });
     })();
     return () => {
@@ -143,11 +149,7 @@ function Dashboard() {
           <div className="absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 right-20 h-28 w-28 rounded-full bg-white/10" />
           <div className="relative">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/80">
-              <Sparkles size={14} />
-              Keep the streak alive
-            </p>
-            <h1 className="mt-2 max-w-md text-[26px] font-semibold leading-tight tracking-tight text-white md:text-[30px]">
+            <h1 className="max-w-md text-[26px] font-semibold leading-tight tracking-tight text-white md:text-[30px]">
               {greeting(firstName)} — ready for today&apos;s practice?
             </h1>
             <Link
@@ -175,7 +177,29 @@ function Dashboard() {
             </div>
           ))}
         </div>
+        {/* Review queue — spaced-repetition cards due now */}
+        {data !== null && data.dueReviews > 0 && (
+          <Link
+            href="/practice"
+            className="flex items-center gap-4 rounded-2xl border border-accent/30 bg-accent-soft p-5 shadow-card transition-transform hover:-translate-y-0.5"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+              <RotateCcw size={19} />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold tracking-tight">
+                {data.dueReviews} card{data.dueReviews === 1 ? "" : "s"} due for
+                review
+              </span>
+              <span className="block text-[13px] text-ink-secondary">
+                Spaced repetition — review them before they lapse
+              </span>
+            </span>
+            <ArrowRight size={18} className="text-accent" />
+          </Link>
+        )}
 
+        {/* 
         {/* Today's goal */}
         <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <div className="flex items-center justify-between">

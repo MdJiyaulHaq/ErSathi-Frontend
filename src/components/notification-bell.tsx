@@ -92,9 +92,9 @@ export function NotificationBell() {
         onClick={toggle}
         aria-label="Notifications"
         aria-expanded={open}
-        className="relative rounded-full p-2 text-ink-secondary transition-colors hover:bg-surface-raised hover:text-ink"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-raised hover:text-ink"
       >
-        <Bell size={20} />
+        <Bell size={19} />
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
             {unread > 9 ? "9+" : unread}

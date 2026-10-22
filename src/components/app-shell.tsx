@@ -12,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -26,7 +27,6 @@ const NAV = [
 const SIDEBAR_NAV = [
   ...NAV.slice(0, 4),
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  NAV[4],
 ] as const;
 
 function NavItem({
@@ -68,6 +68,10 @@ function NavItem({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const user = useAuth();
+  const initials = (user?.first_name || user?.username || "?")
+    .slice(0, 2)
+    .toUpperCase();
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
@@ -108,6 +112,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1">
             <NotificationBell />
             <ThemeToggle />
+            <Link
+              href="/profile"
+              aria-label="Profile"
+              className={cn(
+                "ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-semibold transition-shadow",
+                isActive("/profile")
+                  ? "bg-accent text-accent-text ring-2 ring-accent/40"
+                  : "bg-accent-soft text-accent hover:ring-2 hover:ring-accent/30"
+              )}
+            >
+              {initials}
+            </Link>
           </div>
         </header>
 
