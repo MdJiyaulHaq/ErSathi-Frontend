@@ -27,6 +27,9 @@ export default function LoginPage() {
           ? "Invalid username or password."
           : "Could not reach the server. Is the backend running?"
       );
+    } finally {
+      // Reset even on success — a restored login tree (router cache /
+      // bfcache when returning after sign-out) mustn't inherit the spinner.
       setBusy(false);
     }
   }

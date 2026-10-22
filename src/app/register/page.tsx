@@ -127,6 +127,9 @@ export default function RegisterPage() {
       // Profile can be set later from the profile page — don't trap the
       // user here if the write fails.
       router.replace("/");
+    } finally {
+      // Reset even on success — restored pages mustn't inherit the spinner.
+      setBusy(false);
     }
   }
 
