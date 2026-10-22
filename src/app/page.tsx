@@ -140,7 +140,7 @@ function Dashboard() {
     <AppShell>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         {/* Gradient hero card — the palette's signature */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-accent via-[#2f8fff] to-mint p-6 shadow-raised md:p-8">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-accent via-accent-bright to-mint p-6 shadow-raised md:p-8">
           <div className="absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 right-20 h-28 w-28 rounded-full bg-white/10" />
           <div className="relative">

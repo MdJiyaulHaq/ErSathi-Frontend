@@ -18,6 +18,7 @@
 
   --accent: #0a84ff;
   --accent-hover: #0071e3;
+  --accent-bright: #2f8fff;
   --accent-soft: rgba(10, 132, 255, 0.1);
   --accent-text: #ffffff;
 
@@ -56,6 +57,7 @@
 
   --accent: #409cff;
   --accent-hover: #6bb0ff;
+  --accent-bright: #5aa9ff;
   --accent-soft: rgba(64, 156, 255, 0.16);
   --accent-text: #ffffff;
 
@@ -91,6 +93,7 @@
 
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-bright: var(--accent-bright);
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
 
