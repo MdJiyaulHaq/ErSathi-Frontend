@@ -128,8 +128,7 @@ function Practice() {
       );
       setResult({
         attempt,
-        correctOptionId:
-          q.options.find((o) => o.is_correct)?.id ?? null,
+        correctOptionId: attempt.correct_option,
       });
       setScore((s) => ({
         answered: s.answered + 1,

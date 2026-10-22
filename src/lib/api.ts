@@ -205,7 +205,8 @@ export interface AnswerOption {
   id: number;
   question: number;
   text: string;
-  is_correct: boolean;
+  // Omitted for non-reviewers — answers stay server-side.
+  is_correct?: boolean;
   position: number;
   shuffle: boolean;
 }
@@ -230,6 +231,8 @@ export interface QuestionAttempt {
   question: number;
   selected_answer: number;
   is_correct: boolean;
+  // Server reveals the right answer only after grading.
+  correct_option: number | null;
   source: string;
   answered_at: string;
   time_taken: number | null;
