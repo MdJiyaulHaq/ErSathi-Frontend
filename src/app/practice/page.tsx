@@ -220,7 +220,7 @@ function Practice() {
         <h1 className="text-[24px] font-semibold tracking-tight">Practice</h1>
         <p className="mt-1 text-[14px] text-ink-secondary">
           {profile
-            ? `${profile.program_name} — 10 questions per session`
+            ? `${profile.program_name} — ${profile.practice_question_count ?? 10} questions per session`
             : profileLoaded
               ? "Pick a mode — set your program in Profile for scoped sets"
               : "Loading your program…"}

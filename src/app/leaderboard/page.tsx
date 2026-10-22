@@ -10,6 +10,9 @@ import { cn } from "@/lib/cn";
 import { initialsOf } from "@/lib/initials";
 
 const PAGE_SIZE = 15;
+// Fetch 3 extra so the podium's top-3 leave a full PAGE_SIZE in the list.
+// Page size must stay constant across load-more or page offsets desync.
+const FETCH_SIZE = PAGE_SIZE + 3;
 
 const PERIODS = [
   { key: "weekly", label: "This week" },
@@ -41,7 +44,7 @@ function Leaderboard() {
     let cancelled = false;
     api
       .get<Paginated<LeaderboardRow>>(
-        `/gamification/leaderboard/?period=${period}&page_size=${PAGE_SIZE}`
+        `/gamification/leaderboard/?period=${period}&page_size=${FETCH_SIZE}`
       )
       .then((p) => {
         if (!cancelled) {
@@ -68,7 +71,7 @@ function Leaderboard() {
     setLoadingMore(true);
     try {
       const p = await api.get<Paginated<LeaderboardRow>>(
-        `/gamification/leaderboard/?period=${period}&page_size=${PAGE_SIZE}&page=${data.page + 1}`
+        `/gamification/leaderboard/?period=${period}&page_size=${FETCH_SIZE}&page=${data.page + 1}`
       );
       setData(
         (d) =>
