@@ -40,6 +40,7 @@ import {
   updateMyProfile,
   uploadAvatar,
 } from "@/lib/api";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { cn } from "@/lib/cn";
 import { initialsOf } from "@/lib/initials";
 import {
@@ -170,6 +171,7 @@ function Settings() {
   const [loaded, setLoaded] = useState(false);
   const [activeSection, setActiveSection] = useState("profile");
   const [unread, setUnread] = useState<number | null>(null);
+  const [confirmOut, setConfirmOut] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
   // lands above the 40% probe, so the spy would revert the highlight.
@@ -658,13 +660,22 @@ function Settings() {
         <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => setConfirmOut(true)}
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-[15px] font-semibold text-danger transition-colors hover:bg-danger/20 sm:w-auto sm:px-6"
           >
             <LogOut size={16} />
             Sign out
           </button>
         </div>
+
+        <ConfirmDialog
+          open={confirmOut}
+          title="Sign out?"
+          message="You'll need to sign back in to continue your sessions and streaks."
+          confirmLabel="Sign out"
+          onConfirm={signOut}
+          onCancel={() => setConfirmOut(false)}
+        />
           </Group>
 
           <Group label="Learning">

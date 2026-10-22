@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   api,
   getMyProfile,
@@ -47,6 +48,7 @@ function Profile() {
   const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [confirmOut, setConfirmOut] = useState(false);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -252,12 +254,21 @@ function Profile() {
 
       {/* Sign out */}
       <button
-        onClick={signOut}
+        onClick={() => setConfirmOut(true)}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3.5 text-[15px] font-semibold text-danger shadow-card transition-colors hover:bg-danger-soft"
       >
         <LogOut size={17} />
         Sign out
       </button>
+
+      <ConfirmDialog
+        open={confirmOut}
+        title="Sign out?"
+        message="You'll need to sign back in to continue your sessions and streaks."
+        confirmLabel="Sign out"
+        onConfirm={signOut}
+        onCancel={() => setConfirmOut(false)}
+      />
     </div>
   );
 }
