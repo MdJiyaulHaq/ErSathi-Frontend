@@ -14,7 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { getMyProfile } from "@/lib/api";
+import { getMyProfile, StudentProfile } from "@/lib/api";
 import { initialsOf } from "@/lib/initials";
 import { initUIPrefs } from "@/lib/ui-prefs";
 import { useAuth } from "@/components/auth-gate";
@@ -79,16 +79,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Reapply stored theme/font-size and follow OS changes on "system".
   useEffect(() => initUIPrefs(), []);
-  // Topbar avatar photo — initials stay as the fallback.
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Topbar avatar photo — initials stay as the fallback. Names live
+  // on StudentProfile (User.first_name is empty for most accounts).
+  const [myProfile, setMyProfile] = useState<StudentProfile | null>(null);
   useEffect(() => {
     getMyProfile()
-      .then((p) => setAvatarUrl(p?.avatar ?? null))
+      .then(setMyProfile)
       .catch(() => {});
   }, []);
+  const avatarUrl = myProfile?.avatar ?? null;
   const initials = initialsOf(
-    user?.first_name || user?.username,
-    user?.last_name
+    myProfile?.first_name || user?.first_name || user?.username,
+    myProfile?.last_name || user?.last_name
   );
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);

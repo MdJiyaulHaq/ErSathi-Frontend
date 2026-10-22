@@ -15,9 +15,11 @@ import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
   ChapterProgress,
+  getMyProfile,
   LeaderboardRow,
   Paginated,
   Streak,
+  StudentProfile,
   TodayProgress,
 } from "@/lib/api";
 import { initialsOf } from "@/lib/initials";
@@ -29,6 +31,7 @@ interface DashboardData {
   weeklyRank: number | null;
   leaders: LeaderboardRow[];
   courses: ChapterProgress[];
+  me: StudentProfile | null;
 }
 
 function greeting(name: string) {
@@ -58,7 +61,7 @@ function Dashboard() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const [streaks, today, allTime, weekly, courses] =
+      const [streaks, today, allTime, weekly, courses, me] =
         await Promise.all([
           api
             .get<Paginated<Streak>>("/gamification/streaks/")
@@ -81,6 +84,7 @@ function Dashboard() {
               "/progress/chapter-progress/?ordering=-last_accessed"
             )
             .catch(() => null),
+          getMyProfile().catch(() => null),
         ]);
       if (cancelled) return;
 
@@ -95,6 +99,7 @@ function Dashboard() {
         courses: (courses?.results ?? [])
           .filter((c) => c.completion_percentage < 100)
           .slice(0, 3),
+        me,
       });
     })();
     return () => {
@@ -102,7 +107,9 @@ function Dashboard() {
     };
   }, [user]);
 
-  const firstName = user?.first_name || user?.username || "Student";
+  // Names live on StudentProfile — User.first_name is usually empty.
+  const firstName =
+    data?.me?.first_name || user?.first_name || user?.username || "Student";
   const goal = data?.today;
   const goalPct =
     goal && goal.target > 0

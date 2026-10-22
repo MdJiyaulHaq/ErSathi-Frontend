@@ -111,13 +111,17 @@ function Profile() {
     router.replace("/login");
   }
 
+  // Names live on StudentProfile — User.first_name is empty for most
+  // accounts (settings writes names to the profile, not the user).
   const initials = initialsOf(
-    user?.first_name || user?.username,
-    user?.last_name
+    profile?.first_name || user?.first_name || user?.username,
+    profile?.last_name || user?.last_name
   );
-  const fullName = [user?.first_name, user?.last_name]
-    .filter(Boolean)
-    .join(" ");
+  const fullName =
+    [profile?.first_name, profile?.last_name]
+      .filter(Boolean)
+      .join(" ") ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(" ");
 
   return (
     <div className="mx-auto max-w-2xl">
