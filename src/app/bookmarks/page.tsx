@@ -124,7 +124,7 @@ function Bookmarks() {
                           {b.target_label}
                         </p>
                         <p className="text-[12px] capitalize text-ink-tertiary">
-                          {modelLabel(b.target_model)} · saved{" "}
+                          {b.target_context ?? modelLabel(b.target_model)} · saved{" "}
                           {new Date(b.created_at).toLocaleDateString()}
                         </p>
                       </div>
@@ -148,7 +148,7 @@ function Bookmarks() {
                           {b.target_label}
                         </p>
                         <p className="text-[12px] capitalize text-ink-tertiary">
-                          {modelLabel(b.target_model)} · saved{" "}
+                          {b.target_context ?? modelLabel(b.target_model)} · saved{" "}
                           {new Date(b.created_at).toLocaleDateString()}
                         </p>
                       </div>

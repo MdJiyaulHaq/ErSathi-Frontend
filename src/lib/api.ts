@@ -256,6 +256,8 @@ export interface BookmarkedItem {
   object_id: number;
   target_model: string;
   target_label: string;
+  /** "Subject · Chapter N" when applicable; null otherwise. */
+  target_context: string | null;
   created_at: string;
 }
 
