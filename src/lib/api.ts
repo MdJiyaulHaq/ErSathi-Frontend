@@ -185,6 +185,7 @@ export interface ChapterProgress {
   user: number;
   chapter: number;
   chapter_title: string;
+  chapter_number: number;
   completion_percentage: number;
   start_date: string;
   completion_date: string | null;
@@ -286,15 +287,43 @@ export async function createStudentProfile(
   await api.post("/student-profiles/", payload);
 }
 
+export interface StudentProfilePatch {
+  program?: number;
+  first_name?: string;
+  last_name?: string;
+  university?: string;
+  phone?: string;
+  show_feedback_immediately?: boolean;
+}
+
+export async function updateMyProfile(
+  patch: StudentProfilePatch
+): Promise<StudentProfile> {
+  return api.patch<StudentProfile>("/student-profiles/me/", patch);
+}
+
+export async function setPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  await api.post("/auth/users/set_password/", {
+    current_password: currentPassword,
+    new_password: newPassword,
+    re_new_password: newPassword,
+  });
+}
+
 export interface StudentProfile {
   id: number;
   user_id: number;
   program: number;
   program_name: string;
   field_name: string;
+  show_feedback_immediately: boolean;
   first_name: string;
   last_name: string;
   university: string;
+  phone: string;
 }
 
 export interface Subject {
@@ -306,8 +335,13 @@ export interface Subject {
 
 export interface Chapter {
   id: number;
+  subject: number;
   title: string;
   chapter_number: number;
+}
+
+export async function getChapter(id: number): Promise<Chapter> {
+  return api.get<Chapter>(`/chapters/${id}/`);
 }
 
 export async function getMyProfile(): Promise<StudentProfile | null> {

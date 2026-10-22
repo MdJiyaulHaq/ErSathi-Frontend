@@ -252,28 +252,30 @@ function Dashboard() {
           ) : (
             <ul className="mt-4 divide-y divide-line">
               {(data?.courses ?? []).map((c, i) => (
-                <li
-                  key={c.id}
-                  className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0"
-                >
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                      COURSE_TILES[i % COURSE_TILES.length]
-                    }`}
+                <li key={c.id}>
+                  <Link
+                    href={`/practice?chapter=${c.chapter}`}
+                    className="group flex items-center gap-4 py-3.5 first:pt-0 last:pb-0"
                   >
-                    <Play size={17} className="ml-0.5" fill="currentColor" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-medium">
-                      {c.chapter_title}
-                    </p>
-                    <p className="truncate text-[13px] text-ink-secondary">
-                      Chapter {c.chapter}
-                    </p>
-                  </div>
-                  <span className="text-[13px] font-semibold text-ink-secondary">
-                    {c.completion_percentage}%
-                  </span>
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors group-hover:bg-accent group-hover:text-accent-text ${
+                        COURSE_TILES[i % COURSE_TILES.length]
+                      }`}
+                    >
+                      <Play size={17} className="ml-0.5" fill="currentColor" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-medium group-hover:text-accent">
+                        {c.chapter_title}
+                      </p>
+                      <p className="truncate text-[13px] text-ink-secondary">
+                        Chapter {c.chapter_number}
+                      </p>
+                    </div>
+                    <span className="text-[13px] font-semibold text-ink-secondary">
+                      {c.completion_percentage}%
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

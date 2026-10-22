@@ -7,6 +7,7 @@ import {
   BookOpen,
   GraduationCap,
   Home,
+  Settings,
   Target,
   Trophy,
   User,
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/profile", label: "Profile", icon: User },
+  { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
 const SIDEBAR_NAV = [
@@ -93,6 +95,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <NavItem key={item.href} {...item} active={isActive(item.href)} />
           ))}
         </nav>
+        <div className="border-t border-line pt-3">
+          <NavItem
+            href="/settings"
+            label="Settings"
+            icon={Settings}
+            active={isActive("/settings")}
+          />
+        </div>
       </aside>
 
       {/* Main column */}

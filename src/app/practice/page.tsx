@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -18,6 +19,7 @@ import { AuthGate } from "@/components/auth-gate";
 import {
   api,
   Chapter,
+  getChapter,
   getMyProfile,
   listChapters,
   listSubjects,
@@ -32,6 +34,13 @@ import { cn } from "@/lib/cn";
 const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 
 interface Result {
+  attempt: QuestionAttempt;
+  correctOptionId: number | null;
+}
+
+interface HistoryItem {
+  question: Question;
+  pickedId: number;
   attempt: QuestionAttempt;
   correctOptionId: number | null;
 }
@@ -60,7 +69,13 @@ function Practice() {
   const [result, setResult] = useState<Result | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [score, setScore] = useState({ correct: 0, answered: 0 });
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const askedAt = useRef<number>(0);
+  // Default to instant feedback if the profile is missing/not yet loaded.
+  const instant = profile?.show_feedback_immediately ?? true;
+
+  const searchParams = useSearchParams();
+  const deepLink = useRef<string | null>(null);
 
   useEffect(() => {
     getMyProfile()
@@ -68,6 +83,22 @@ function Practice() {
       .catch(() => setProfile(null))
       .finally(() => setProfileLoaded(true));
   }, []);
+
+  // Deep link: /practice?chapter=N jumps straight into a chapter session.
+  useEffect(() => {
+    const chapterParam = searchParams.get("chapter");
+    if (!chapterParam || deepLink.current === chapterParam) return;
+    deepLink.current = chapterParam;
+    getChapter(Number(chapterParam))
+      .then((c) =>
+        startSession({
+          subject: c.subject,
+          chapter: c.id,
+          label: `Chapter ${c.chapter_number}: ${c.title}`,
+        })
+      )
+      .catch(() => setStage("picker"));
+  }, [searchParams]);
 
   function loadSubjects(nextMode: PickMode) {
     setPickMode(nextMode);
@@ -98,6 +129,7 @@ function Practice() {
     setSelected(null);
     setResult(null);
     setScore({ correct: 0, answered: 0 });
+    setHistory([]);
     setStage("session");
     practiceQuestions({ count: 10, ...nextScope })
       .then(setQuestions)
@@ -126,10 +158,24 @@ function Practice() {
           time_taken: Math.round((Date.now() - askedAt.current) / 1000),
         }
       );
-      setResult({
-        attempt,
-        correctOptionId: attempt.correct_option,
-      });
+      setHistory((h) => [
+        ...h,
+        {
+          question: q,
+          pickedId: selected,
+          attempt,
+          correctOptionId: attempt.correct_option,
+        },
+      ]);
+      if (instant) {
+        setResult({
+          attempt,
+          correctOptionId: attempt.correct_option,
+        });
+      } else {
+        // End-of-set mode — no reveal; straight to the next question.
+        next();
+      }
       setScore((s) => ({
         answered: s.answered + 1,
         correct: s.correct + (attempt.is_correct ? 1 : 0),
@@ -159,6 +205,7 @@ function Practice() {
     setSelected(null);
     setResult(null);
     setScore({ correct: 0, answered: 0 });
+    setHistory([]);
   }
 
   /* ---- mode picker ---- */
@@ -373,6 +420,83 @@ function Practice() {
             </button>
           </div>
         </section>
+
+        {/* Per-question review — the "results at the end" payoff. */}
+        {history.length > 0 && (
+          <section className="mt-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <h2 className="text-[15px] font-semibold">Review</h2>
+            <div className="mt-3 flex flex-col gap-2.5">
+              {history.map((h, i) => {
+                const picked = h.question.options.find(
+                  (o) => o.id === h.pickedId
+                );
+                const correct = h.question.options.find(
+                  (o) => o.id === h.correctOptionId
+                );
+                const right = h.attempt.is_correct;
+                return (
+                  <div
+                    key={h.attempt.id}
+                    className={cn(
+                      "rounded-xl border px-4 py-3",
+                      right
+                        ? "border-mint/40 bg-mint-soft/40"
+                        : "border-danger/40 bg-danger-soft/40"
+                    )}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                          right
+                            ? "bg-mint text-white"
+                            : "bg-danger text-white"
+                        )}
+                      >
+                        {right ? (
+                          <CheckCircle2 size={12} />
+                        ) : (
+                          <XCircle size={12} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-medium leading-snug">
+                          <span className="text-ink-tertiary">{i + 1}.</span>{" "}
+                          {h.question.text}
+                        </p>
+                        <p className="mt-1 text-[13px] text-ink-secondary">
+                          Your answer:{" "}
+                          <span
+                            className={cn(
+                              "font-medium",
+                              right ? "text-mint-text" : "text-danger"
+                            )}
+                          >
+                            {picked?.text ?? "—"}
+                          </span>
+                          {!right && correct && (
+                            <>
+                              {" · "}
+                              Correct:{" "}
+                              <span className="font-medium text-mint-text">
+                                {correct.text}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        {h.question.explanation && (
+                          <p className="mt-1 text-[12px] leading-relaxed text-ink-tertiary">
+                            {h.question.explanation}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -509,7 +633,15 @@ export default function PracticePage() {
   return (
     <AuthGate>
       <AppShell>
-        <Practice />
+        <Suspense
+          fallback={
+            <div className="flex min-h-[50vh] items-center justify-center">
+              <Loader2 size={26} className="animate-spin text-accent" />
+            </div>
+          }
+        >
+          <Practice />
+        </Suspense>
       </AppShell>
     </AuthGate>
   );
