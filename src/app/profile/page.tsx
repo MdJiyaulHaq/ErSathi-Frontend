@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Award,
   CheckCircle2,
   Flame,
   Loader2,
@@ -23,8 +24,17 @@ import { cn } from "@/lib/cn";
 
 interface StudyGoal {
   id: number;
+  user: number;
   daily_question_target: number;
   is_active: boolean;
+}
+
+interface UserBadge {
+  id: number;
+  badge_name: string;
+  badge_description: string;
+  badge_icon: string | null;
+  awarded_at: string;
 }
 
 function Profile() {
@@ -33,6 +43,7 @@ function Profile() {
   const [streak, setStreak] = useState<Streak | null>(null);
   const [xp, setXp] = useState<number | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
+  const [badges, setBadges] = useState<UserBadge[]>([]);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -52,10 +63,16 @@ function Profile() {
     api
       .get<Paginated<StudyGoal>>("/progress/study-goals/")
       .then((p) => {
-        const g = p.results[0] ?? null;
+        const g = p.results.find((g) => g.user === user.id) ?? null;
         setGoal(g);
         if (g) setTarget(String(g.daily_question_target));
       })
+      .catch(() => {});
+    api
+      .get<Paginated<UserBadge>>(
+        `/gamification/user-badges/?user=${user.id}&active=true`
+      )
+      .then((p) => setBadges(p.results))
       .catch(() => {});
   }, [user]);
 
@@ -134,7 +151,50 @@ function Profile() {
           <p className="text-[12px] font-medium text-ink-secondary">Total XP</p>
         </div>
       </div>
+      {/* Badges */}
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+          <Award size={18} className="text-gold" />
+          Badges
+        </h2>
+        {badges.length === 0 ? (
+          <p className="mt-2 text-[13px] text-ink-secondary">
+            No badges yet — they&apos;re earned through streaks and XP
+            milestones.
+          </p>
+        ) : (
+          <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+            {badges.map((b) => (
+              <li
+                key={b.id}
+                title={b.badge_description}
+                className="flex items-center gap-3 rounded-xl bg-gold-soft px-3 py-3"
+              >
+                {b.badge_icon ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={b.badge_icon}
+                    alt=""
+                    className="h-8 w-8 rounded-lg object-cover"
+                  />
+                ) : (
+                  <Award size={20} className="shrink-0 text-gold" />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold">
+                    {b.badge_name}
+                  </p>
+                  <p className="text-[11px] text-ink-tertiary">
+                    {new Date(b.awarded_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
+      {/* 
       {/* Daily goal editor */}
       <section className="mt-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
