@@ -21,6 +21,7 @@ import {
   Chapter,
   getChapter,
   getMyProfile,
+  getQuestion,
   listChapters,
   listSubjects,
   practiceQuestions,
@@ -29,6 +30,7 @@ import {
   StudentProfile,
   Subject,
 } from "@/lib/api";
+import { BookmarkButton } from "@/components/bookmark-button";
 import { cn } from "@/lib/cn";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
@@ -84,8 +86,28 @@ function Practice() {
       .finally(() => setProfileLoaded(true));
   }, []);
 
-  // Deep link: /practice?chapter=N jumps straight into a chapter session.
+  // Deep links: ?question=N reviews one question (bookmark click-through);
+  // ?chapter=N jumps straight into a chapter session.
   useEffect(() => {
+    const questionParam = searchParams.get("question");
+    if (questionParam) {
+      if (deepLink.current === `q:${questionParam}`) return;
+      deepLink.current = `q:${questionParam}`;
+      getQuestion(Number(questionParam))
+        .then((question) => {
+          setScope({ label: "Bookmarked question" });
+          setQuestions([question]);
+          setIndex(0);
+          setSelected(null);
+          setResult(null);
+          setScore({ correct: 0, answered: 0 });
+          setHistory([]);
+          setStage("session");
+        })
+        .catch(() => setStage("picker"));
+      return;
+    }
+
     const chapterParam = searchParams.get("chapter");
     if (!chapterParam || deepLink.current === chapterParam) return;
     deepLink.current = chapterParam;
@@ -528,13 +550,16 @@ function Practice() {
       </div>
 
       <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent">
-            {q!.difficulty}
-          </span>
-          <span className="text-[12px] font-medium text-ink-tertiary">
-            {q!.marks} mark{q!.marks === 1 ? "" : "s"}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent">
+              {q!.difficulty}
+            </span>
+            <span className="text-[12px] font-medium text-ink-tertiary">
+              {q!.marks} mark{q!.marks === 1 ? "" : "s"}
+            </span>
+          </div>
+          <BookmarkButton model="question" objectId={q!.id} />
         </div>
 
         <h2 className="mt-4 text-[18px] font-medium leading-relaxed tracking-tight">

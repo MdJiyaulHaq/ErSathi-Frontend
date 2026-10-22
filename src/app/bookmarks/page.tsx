@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bookmark, Loader2, Trash2 } from "lucide-react";
+import { Bookmark, ChevronRight, Loader2, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
@@ -19,6 +19,19 @@ const MODEL_TILE: Record<string, string> = {
 
 function modelLabel(model: string) {
   return model.replace(/_/g, " ");
+}
+
+/** Where a bookmark leads — question/chapter deep-link into practice.
+ *  Unsupported targets have no destination yet (non-clickable). */
+function bookmarkHref(b: BookmarkedItem): string | null {
+  switch (b.target_model) {
+    case "question":
+      return `/practice?question=${b.object_id}`;
+    case "chapter":
+      return `/practice?chapter=${b.object_id}`;
+    default:
+      return null;
+  }
 }
 
 function Bookmarks() {
@@ -89,38 +102,73 @@ function Bookmarks() {
           </div>
         ) : (
           <ul className="divide-y divide-line">
-            {items.map((b) => (
-              <li key={b.id} className="flex items-center gap-4 px-5 py-3.5">
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    MODEL_TILE[b.target_model] ?? "bg-accent-soft text-accent"
-                  }`}
-                >
-                  <Bookmark size={16} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-medium">
-                    {b.target_label}
-                  </p>
-                  <p className="text-[12px] capitalize text-ink-tertiary">
-                    {modelLabel(b.target_model)} · saved{" "}
-                    {new Date(b.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <button
-                  onClick={() => remove(b.id)}
-                  disabled={removing === b.id}
-                  aria-label="Remove bookmark"
-                  className="rounded-full p-2 text-ink-tertiary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-                >
-                  {removing === b.id ? (
-                    <Loader2 size={17} className="animate-spin" />
+            {items.map((b) => {
+              const href = bookmarkHref(b);
+              return (
+                <li key={b.id} className="flex items-center gap-2 px-5 py-3.5">
+                  {href ? (
+                    <Link
+                      href={href}
+                      className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg py-1 transition-colors"
+                    >
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                          MODEL_TILE[b.target_model] ??
+                          "bg-accent-soft text-accent"
+                        }`}
+                      >
+                        <Bookmark size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-medium transition-colors group-hover:text-accent">
+                          {b.target_label}
+                        </p>
+                        <p className="text-[12px] capitalize text-ink-tertiary">
+                          {modelLabel(b.target_model)} · saved{" "}
+                          {new Date(b.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <ChevronRight
+                        size={16}
+                        className="shrink-0 text-ink-tertiary transition-colors group-hover:text-accent"
+                      />
+                    </Link>
                   ) : (
-                    <Trash2 size={17} />
+                    <div className="flex min-w-0 flex-1 items-center gap-4">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                          MODEL_TILE[b.target_model] ??
+                          "bg-accent-soft text-accent"
+                        }`}
+                      >
+                        <Bookmark size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-medium">
+                          {b.target_label}
+                        </p>
+                        <p className="text-[12px] capitalize text-ink-tertiary">
+                          {modelLabel(b.target_model)} · saved{" "}
+                          {new Date(b.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
                   )}
-                </button>
-              </li>
-            ))}
+                  <button
+                    onClick={() => remove(b.id)}
+                    disabled={removing === b.id}
+                    aria-label="Remove bookmark"
+                    className="rounded-full p-2 text-ink-tertiary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                  >
+                    {removing === b.id ? (
+                      <Loader2 size={17} className="animate-spin" />
+                    ) : (
+                      <Trash2 size={17} />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         {hasMore && (

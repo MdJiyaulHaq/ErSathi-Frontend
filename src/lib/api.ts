@@ -259,6 +259,37 @@ export interface BookmarkedItem {
   created_at: string;
 }
 
+/** Bookmark state for one target — null when not bookmarked. */
+export async function getBookmark(
+  model: string,
+  objectId: number
+): Promise<BookmarkedItem | null> {
+  const p = await api.get<Paginated<BookmarkedItem>>(
+    `/bookmarks/?model=${encodeURIComponent(model)}&object_id=${objectId}`
+  );
+  return p.results[0] ?? null;
+}
+
+export async function createBookmark(
+  model: string,
+  objectId: number
+): Promise<BookmarkedItem> {
+  return api.post<BookmarkedItem>("/bookmarks/", {
+    model,
+    object_id: objectId,
+  });
+}
+
+export async function removeBookmark(id: number): Promise<void> {
+  return api.delete<void>(`/bookmarks/${id}/`);
+}
+
+/** Single question for the /practice?question= deep link (review a
+ *  bookmarked question inside the normal session flow). */
+export async function getQuestion(id: number): Promise<Question> {
+  return api.get<Question>(`/questions/${id}/`);
+}
+
 export interface Field {
   id: number;
   name: string;
