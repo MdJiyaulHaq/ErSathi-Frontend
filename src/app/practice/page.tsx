@@ -2,20 +2,30 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   CircleSlash,
+  Layers,
   Loader2,
   RefreshCcw,
+  Shuffle,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import {
   api,
-  Paginated,
+  Chapter,
+  getMyProfile,
+  listChapters,
+  listSubjects,
+  practiceQuestions,
   Question,
   QuestionAttempt,
+  StudentProfile,
+  Subject,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
@@ -26,7 +36,24 @@ interface Result {
   correctOptionId: number | null;
 }
 
+type Stage = "picker" | "subjects" | "chapters" | "session";
+type PickMode = "subject" | "chapter";
+
+interface Scope {
+  subject?: number;
+  chapter?: number;
+  label: string;
+}
+
 function Practice() {
+  const [stage, setStage] = useState<Stage>("picker");
+  const [pickMode, setPickMode] = useState<PickMode>("subject");
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [subjects, setSubjects] = useState<Subject[] | null>(null);
+  const [pickedSubject, setPickedSubject] = useState<Subject | null>(null);
+  const [chapters, setChapters] = useState<Chapter[] | null>(null);
+  const [scope, setScope] = useState<Scope>({ label: "Quick practice" });
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -36,12 +63,53 @@ function Practice() {
   const askedAt = useRef<number>(0);
 
   useEffect(() => {
-    askedAt.current = Date.now();
-    api
-      .get<Paginated<Question>>("/questions/?status=published&page_size=10")
-      .then((p) => setQuestions(p.results))
-      .catch(() => setQuestions([]));
+    getMyProfile()
+      .then(setProfile)
+      .catch(() => setProfile(null))
+      .finally(() => setProfileLoaded(true));
   }, []);
+
+  function loadSubjects(nextMode: PickMode) {
+    setPickMode(nextMode);
+    setSubjects(null);
+    setStage("subjects");
+    listSubjects(profile?.program)
+      .then(setSubjects)
+      .catch(() => setSubjects([]));
+  }
+
+  function pickSubject(s: Subject) {
+    if (pickMode === "subject") {
+      startSession({ subject: s.id, label: s.name });
+      return;
+    }
+    setPickedSubject(s);
+    setChapters(null);
+    setStage("chapters");
+    listChapters(s.id)
+      .then(setChapters)
+      .catch(() => setChapters([]));
+  }
+
+  function startSession(nextScope: Scope) {
+    setScope(nextScope);
+    setQuestions(null);
+    setIndex(0);
+    setSelected(null);
+    setResult(null);
+    setScore({ correct: 0, answered: 0 });
+    setStage("session");
+    practiceQuestions({ count: 10, ...nextScope })
+      .then(setQuestions)
+      .catch(() => setQuestions([]));
+  }
+
+  // Stamp question timing when a session starts (index resets to 0).
+  useEffect(() => {
+    if (stage === "session" && index === 0) {
+      askedAt.current = Date.now();
+    }
+  }, [stage, index]);
 
   const q = questions?.[index] ?? null;
   const done = questions !== null && index >= questions.length;
@@ -82,11 +150,167 @@ function Practice() {
   }
 
   function restart() {
+    startSession(scope); // fresh random draw in the same scope
+  }
+
+  function backToPicker() {
+    setStage("picker");
+    setQuestions(null);
     setIndex(0);
     setSelected(null);
     setResult(null);
     setScore({ correct: 0, answered: 0 });
-    askedAt.current = Date.now();
+  }
+
+  /* ---- mode picker ---- */
+
+  if (stage === "picker") {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <h1 className="text-[24px] font-semibold tracking-tight">Practice</h1>
+        <p className="mt-1 text-[14px] text-ink-secondary">
+          {profile
+            ? `${profile.program_name} — 10 questions per session`
+            : profileLoaded
+              ? "Pick a mode — set your program in Profile for scoped sets"
+              : "Loading your program…"}
+        </p>
+        <div className="mt-6 grid gap-3 md:grid-cols-3">
+          <button
+            onClick={() =>
+              startSession({ label: "Quick practice" })
+            }
+            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-text">
+              <Shuffle size={19} />
+            </span>
+            <p className="mt-3 text-[15px] font-semibold">Quick practice</p>
+            <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
+              Random mix from your program&apos;s question bank
+            </p>
+          </button>
+          <button
+            onClick={() => loadSubjects("subject")}
+            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-soft text-mint">
+              <BookOpen size={19} />
+            </span>
+            <p className="mt-3 text-[15px] font-semibold">By subject</p>
+            <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
+              Focus a whole subject — all its chapters
+            </p>
+          </button>
+          <button
+            onClick={() => loadSubjects("chapter")}
+            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-soft text-gold">
+              <Layers size={19} />
+            </span>
+            <p className="mt-3 text-[15px] font-semibold">By chapter</p>
+            <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
+              Drill down to one chapter&apos;s questions
+            </p>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---- subject pick (shared by subject-wise and chapter-wise) ---- */
+
+  if (stage === "subjects") {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <button
+          onClick={backToPicker}
+          className="flex items-center gap-1 text-[13px] font-medium text-ink-secondary hover:text-ink"
+        >
+          <ChevronLeft size={16} />
+          Modes
+        </button>
+        <h1 className="mt-3 text-[24px] font-semibold tracking-tight">
+          {pickMode === "subject" ? "Pick a subject" : "Pick a subject first"}
+        </h1>
+        {subjects === null ? (
+          <div className="mt-16 flex justify-center">
+            <Loader2 size={24} className="animate-spin text-accent" />
+          </div>
+        ) : subjects.length === 0 ? (
+          <p className="mt-8 text-[14px] text-ink-secondary">
+            No subjects linked to your program yet.
+          </p>
+        ) : (
+          <div className="mt-5 grid gap-2">
+            {subjects.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => pickSubject(s)}
+                className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left shadow-card transition-colors hover:border-accent/50"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-[11px] font-bold text-accent">
+                  {s.code}
+                </span>
+                <span className="flex-1 text-[15px] font-medium">{s.name}</span>
+                <ChevronRight size={16} className="text-ink-tertiary" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ---- chapter pick (chapter-wise mode) ---- */
+
+  if (stage === "chapters") {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <button
+          onClick={() => loadSubjects("chapter")}
+          className="flex items-center gap-1 text-[13px] font-medium text-ink-secondary hover:text-ink"
+        >
+          <ChevronLeft size={16} />
+          Subjects
+        </button>
+        <h1 className="mt-3 text-[24px] font-semibold tracking-tight">
+          Pick a chapter
+        </h1>
+        {chapters === null ? (
+          <div className="mt-16 flex justify-center">
+            <Loader2 size={24} className="animate-spin text-accent" />
+          </div>
+        ) : chapters.length === 0 ? (
+          <p className="mt-8 text-[14px] text-ink-secondary">
+            No chapters in this subject yet.
+          </p>
+        ) : (
+          <div className="mt-5 grid gap-2">
+            {chapters.map((c) => (
+              <button
+                key={c.id}
+                onClick={() =>
+                  startSession({
+                    subject: pickedSubject?.id,
+                    chapter: c.id,
+                    label: `Chapter ${c.chapter_number}: ${c.title}`,
+                  })
+                }
+                className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left shadow-card transition-colors hover:border-accent/50"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold-soft text-[13px] font-bold text-gold">
+                  {c.chapter_number}
+                </span>
+                <span className="flex-1 text-[15px] font-medium">{c.title}</span>
+                <ChevronRight size={16} className="text-ink-tertiary" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
   }
 
   /* ---- loading / empty / finished states ---- */
@@ -104,8 +328,14 @@ function Practice() {
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
         <CircleSlash size={32} className="text-ink-tertiary" />
         <p className="text-[15px] font-medium text-ink-secondary">
-          No published questions yet. Check back soon.
+          No published questions under {scope.label} yet.
         </p>
+        <button
+          onClick={backToPicker}
+          className="mt-1 text-[13px] font-medium text-accent hover:text-accent-hover"
+        >
+          Back to modes
+        </button>
       </div>
     );
   }
@@ -127,13 +357,22 @@ function Practice() {
           <p className="mt-1 text-[15px] text-ink-secondary">
             {score.correct} of {score.answered} correct ({pct}%)
           </p>
-          <button
-            onClick={restart}
-            className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
-          >
-            <RefreshCcw size={16} />
-            Practice again
-          </button>
+          <div className="mt-6 flex items-center justify-center gap-2">
+            <button
+              onClick={restart}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
+            >
+              <RefreshCcw size={16} />
+              Practice again
+            </button>
+            <button
+              onClick={backToPicker}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-background px-5 text-[15px] font-semibold text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink"
+            >
+              <ChevronLeft size={16} />
+              Change mode
+            </button>
+          </div>
         </section>
       </div>
     );
@@ -145,10 +384,10 @@ function Practice() {
     <div className="mx-auto max-w-2xl">
       {/* Session header */}
       <div className="mb-4 flex items-center justify-between text-[13px] font-medium text-ink-secondary">
-        <span>
-          Question {index + 1} of {questions.length}
+        <span className="truncate">
+          {scope.label} · {index + 1} of {questions.length}
         </span>
-        <span className="rounded-full bg-mint-soft px-2.5 py-1 text-mint-text">
+        <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-mint-text">
           {score.correct} correct
         </span>
       </div>

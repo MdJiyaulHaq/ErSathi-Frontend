@@ -283,6 +283,64 @@ export async function createStudentProfile(
   await api.post("/student-profiles/", payload);
 }
 
+export interface StudentProfile {
+  id: number;
+  user_id: number;
+  program: number;
+  program_name: string;
+  field_name: string;
+  first_name: string;
+  last_name: string;
+  university: string;
+}
+
+export interface Subject {
+  id: number;
+  name: string;
+  code: string;
+  is_core: boolean;
+}
+
+export interface Chapter {
+  id: number;
+  title: string;
+  chapter_number: number;
+}
+
+export async function getMyProfile(): Promise<StudentProfile | null> {
+  try {
+    return await api.get<StudentProfile>("/student-profiles/me/");
+  } catch {
+    return null;
+  }
+}
+
+export async function listSubjects(programId?: number): Promise<Subject[]> {
+  const p = await api.get<Paginated<Subject>>(
+    `/subjects/?page_size=100${programId ? `&programs=${programId}` : ""}`
+  );
+  return p.results;
+}
+
+export async function listChapters(subjectId: number): Promise<Chapter[]> {
+  const p = await api.get<Paginated<Chapter>>(
+    `/subjects/${subjectId}/chapters/?page_size=100`
+  );
+  return p.results;
+}
+
+/** Random published draw scoped to the caller's program (server-side). */
+export async function practiceQuestions(opts: {
+  count?: number;
+  subject?: number;
+  chapter?: number;
+}): Promise<Question[]> {
+  const params = new URLSearchParams({ count: String(opts.count ?? 10) });
+  if (opts.subject) params.set("subject", String(opts.subject));
+  if (opts.chapter) params.set("chapter", String(opts.chapter));
+  return api.get<Question[]>(`/questions/practice/?${params}`);
+}
+
 export interface TodayProgress {
   date: string;
   target: number;
