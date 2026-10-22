@@ -245,6 +245,44 @@ export interface BookmarkedItem {
   created_at: string;
 }
 
+export interface Field {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface Program {
+  id: number;
+  name: string;
+  code: string;
+  field: number;
+}
+
+export interface StudentProfilePayload {
+  program: number;
+  first_name?: string;
+  last_name?: string;
+  university?: string;
+}
+
+export async function listFields(): Promise<Field[]> {
+  const p = await api.get<Paginated<Field>>("/fields/?page_size=50");
+  return p.results;
+}
+
+export async function listPrograms(fieldId?: number): Promise<Program[]> {
+  const p = await api.get<Paginated<Program>>(
+    `/programs/?page_size=100${fieldId ? `&field=${fieldId}` : ""}`
+  );
+  return p.results;
+}
+
+export async function createStudentProfile(
+  payload: StudentProfilePayload
+): Promise<void> {
+  await api.post("/student-profiles/", payload);
+}
+
 export interface TodayProgress {
   date: string;
   target: number;
