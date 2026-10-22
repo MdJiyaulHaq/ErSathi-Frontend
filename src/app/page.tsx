@@ -250,31 +250,39 @@ function Dashboard() {
               No chapters in progress yet — start practicing to see them here.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-line">
+            <ul className="mt-4 space-y-1.5">
               {(data?.courses ?? []).map((c, i) => (
                 <li key={c.id}>
                   <Link
                     href={`/practice?chapter=${c.chapter}`}
-                    className="group flex items-center gap-4 py-3.5 first:pt-0 last:pb-0"
+                    className="group flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-raised"
                   >
                     <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors group-hover:bg-accent group-hover:text-accent-text ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors group-hover:bg-accent group-hover:text-accent-text ${
                         COURSE_TILES[i % COURSE_TILES.length]
                       }`}
                     >
-                      <Play size={17} className="ml-0.5" fill="currentColor" />
+                      <Play size={13} className="ml-0.5" fill="currentColor" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-medium group-hover:text-accent">
                         {c.chapter_title}
                       </p>
                       <p className="truncate text-[13px] text-ink-secondary">
-                        Chapter {c.chapter_number}
+                        {c.subject_name} · Chapter {c.chapter_number}
                       </p>
                     </div>
-                    <span className="text-[13px] font-semibold text-ink-secondary">
-                      {c.completion_percentage}%
-                    </span>
+                    <div className="flex w-24 shrink-0 flex-col items-end gap-1.5">
+                      <span className="text-[13px] font-semibold text-ink-secondary">
+                        {c.completion_percentage}%
+                      </span>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
+                        <div
+                          className="h-full rounded-full bg-accent transition-all"
+                          style={{ width: `${c.completion_percentage}%` }}
+                        />
+                      </div>
+                    </div>
                   </Link>
                 </li>
               ))}

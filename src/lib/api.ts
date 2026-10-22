@@ -186,6 +186,7 @@ export interface ChapterProgress {
   chapter: number;
   chapter_title: string;
   chapter_number: number;
+  subject_name: string;
   completion_percentage: number;
   start_date: string;
   completion_date: string | null;

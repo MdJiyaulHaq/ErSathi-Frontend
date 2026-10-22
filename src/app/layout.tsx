@@ -24,11 +24,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} h-full antialiased`}
     >
       <head>
-        {/* Apply stored theme before paint — default stays light */}
+        {/* Apply stored theme + font size before paint to avoid a flash.
+            Theme: "dark" | "light" | "system" (default system). */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{localStorage.getItem('ersathi.theme')==='dark'&&document.documentElement.classList.add('dark')}catch(e){}",
+              "try{var t=localStorage.getItem('ersathi.theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');var f=localStorage.getItem('ersathi.fontsize');if(f==='sm')document.documentElement.style.zoom='0.92';else if(f==='lg')document.documentElement.style.zoom='1.08'}catch(e){}",
           }}
         />
       </head>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import {
   Bookmark,
   BookOpen,
@@ -13,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { initUIPrefs } from "@/lib/ui-prefs";
 import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -71,6 +73,9 @@ function NavItem({
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const user = useAuth();
+
+  // Reapply stored theme/font-size and follow OS changes on "system".
+  useEffect(() => initUIPrefs(), []);
   const initials = (user?.first_name || user?.username || "?")
     .slice(0, 2)
     .toUpperCase();

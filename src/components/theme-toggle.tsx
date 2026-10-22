@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
+import { setTheme } from "@/lib/ui-prefs";
 
 function subscribeToTheme(onChange: () => void) {
   const obs = new MutationObserver(onChange);
@@ -21,11 +22,9 @@ export function ThemeToggle() {
   );
 
   function toggle() {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("ersathi.theme", next ? "dark" : "light");
-    } catch {}
+    // Quick switch between explicit light/dark; the full
+    // system/light/dark picker lives in Settings → Appearance.
+    setTheme(dark ? "light" : "dark");
   }
 
   return (
