@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { Loader2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
+import { LoadMoreButton } from "@/components/load-more";
 import { api, LeaderboardRow, Paginated } from "@/lib/api";
 import { cn } from "@/lib/cn";
+
+const PAGE_SIZE = 15;
 
 const PERIODS = [
   { key: "weekly", label: "This week" },
@@ -25,24 +28,57 @@ function Leaderboard() {
   const [data, setData] = useState<{
     period: string;
     rows: LeaderboardRow[];
+    page: number;
+    hasMore: boolean;
   } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
       .get<Paginated<LeaderboardRow>>(
-        `/gamification/leaderboard/?period=${period}&page_size=50`
+        `/gamification/leaderboard/?period=${period}&page_size=${PAGE_SIZE}`
       )
       .then((p) => {
-        if (!cancelled) setData({ period, rows: p.results });
+        if (!cancelled) {
+          setData({
+            period,
+            rows: p.results,
+            page: 1,
+            hasMore: p.next !== null,
+          });
+        }
       })
       .catch(() => {
-        if (!cancelled) setData({ period, rows: [] });
+        if (!cancelled) {
+          setData({ period, rows: [], page: 1, hasMore: false });
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [period]);
+
+  async function loadMore() {
+    if (!data) return;
+    setLoadingMore(true);
+    try {
+      const p = await api.get<Paginated<LeaderboardRow>>(
+        `/gamification/leaderboard/?period=${period}&page_size=${PAGE_SIZE}&page=${data.page + 1}`
+      );
+      setData(
+        (d) =>
+          d && {
+            ...d,
+            rows: [...d.rows, ...p.results],
+            page: d.page + 1,
+            hasMore: p.next !== null,
+          }
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const rows = data && data.period === period ? data.rows : null;
 
@@ -117,6 +153,11 @@ function Leaderboard() {
               );
             })}
           </ul>
+        )}
+        {data?.hasMore && (
+          <div className="flex justify-center border-t border-line px-5 py-3">
+            <LoadMoreButton loading={loadingMore} onClick={loadMore} />
+          </div>
         )}
       </section>
     </div>

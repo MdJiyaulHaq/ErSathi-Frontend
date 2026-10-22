@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import { Bookmark, Loader2, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
+import { LoadMoreButton } from "@/components/load-more";
 import { api, BookmarkedItem, Paginated } from "@/lib/api";
+
+const PAGE_SIZE = 10;
 
 const MODEL_TILE: Record<string, string> = {
   question: "bg-accent-soft text-accent",
@@ -20,14 +23,34 @@ function modelLabel(model: string) {
 
 function Bookmarks() {
   const [items, setItems] = useState<BookmarkedItem[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [removing, setRemoving] = useState<number | null>(null);
 
   useEffect(() => {
     api
-      .get<Paginated<BookmarkedItem>>("/bookmarks/?page_size=50")
-      .then((p) => setItems(p.results))
+      .get<Paginated<BookmarkedItem>>(`/bookmarks/?page_size=${PAGE_SIZE}`)
+      .then((p) => {
+        setItems(p.results);
+        setHasMore(p.next !== null);
+      })
       .catch(() => setItems([]));
   }, []);
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const p = await api.get<Paginated<BookmarkedItem>>(
+        `/bookmarks/?page_size=${PAGE_SIZE}&page=${page + 1}`
+      );
+      setItems((prev) => [...(prev ?? []), ...p.results]);
+      setPage((x) => x + 1);
+      setHasMore(p.next !== null);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function remove(id: number) {
     setRemoving(id);
@@ -99,6 +122,11 @@ function Bookmarks() {
               </li>
             ))}
           </ul>
+        )}
+        {hasMore && (
+          <div className="flex justify-center border-t border-line px-5 py-3">
+            <LoadMoreButton loading={loadingMore} onClick={loadMore} />
+          </div>
         )}
       </section>
     </div>

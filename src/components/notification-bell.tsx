@@ -10,6 +10,8 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
+const PAGE_SIZE = 10;
+
 function timeAgo(iso: string) {
   const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return "just now";
@@ -25,6 +27,9 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   function refreshCount() {
@@ -58,10 +63,28 @@ export function NotificationBell() {
     setOpen(next);
     if (next) {
       setItems(null);
+      setPage(1);
       api
-        .get<Paginated<NotificationItem>>("/notifications/?page_size=15")
-        .then((p) => setItems(p.results))
+        .get<Paginated<NotificationItem>>(`/notifications/?page_size=${PAGE_SIZE}`)
+        .then((p) => {
+          setItems(p.results);
+          setHasMore(p.next !== null);
+        })
         .catch(() => setItems([]));
+    }
+  }
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const p = await api.get<Paginated<NotificationItem>>(
+        `/notifications/?page_size=${PAGE_SIZE}&page=${page + 1}`
+      );
+      setItems((prev) => [...(prev ?? []), ...p.results]);
+      setPage((x) => x + 1);
+      setHasMore(p.next !== null);
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -157,6 +180,17 @@ export function NotificationBell() {
                   </li>
                 ))}
               </ul>
+            )}
+            {hasMore && (
+              <div className="border-t border-line px-4 py-2 text-center">
+                <button
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="text-[12px] font-medium text-accent transition-colors hover:text-accent-hover disabled:opacity-50"
+                >
+                  {loadingMore ? "Loading…" : "Load more"}
+                </button>
+              </div>
             )}
           </div>
         </div>
