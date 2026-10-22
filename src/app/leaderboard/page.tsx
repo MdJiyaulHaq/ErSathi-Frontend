@@ -7,6 +7,7 @@ import { AuthGate, useAuth } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
 import { api, LeaderboardRow, Paginated } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/initials";
 
 const PAGE_SIZE = 15;
 
@@ -167,7 +168,7 @@ function Leaderboard() {
                               : "h-12 w-12 text-[13px]"
                           )}
                         >
-                          {(row.user_name || "?").slice(0, 2).toUpperCase()}
+                          {initialsOf(row.user_name)}
                         </span>
                       )}
                     </div>
@@ -221,9 +222,7 @@ function Leaderboard() {
                         />
                       ) : (
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[11px] font-semibold text-ink-secondary">
-                          {(row.user_name || "?")
-                            .slice(0, 2)
-                            .toUpperCase()}
+                          {initialsOf(row.user_name)}
                         </span>
                       )}
                       <span

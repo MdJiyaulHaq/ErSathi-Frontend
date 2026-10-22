@@ -22,6 +22,7 @@ import {
   clearTokens,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/initials";
 
 interface StudyGoal {
   id: number;
@@ -107,9 +108,10 @@ function Profile() {
     router.replace("/login");
   }
 
-  const initials = (user?.first_name || user?.username || "?")
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = initialsOf(
+    user?.first_name || user?.username,
+    user?.last_name
+  );
 
   return (
     <div className="mx-auto max-w-2xl">

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getMyProfile } from "@/lib/api";
+import { initialsOf } from "@/lib/initials";
 import { initUIPrefs } from "@/lib/ui-prefs";
 import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
@@ -85,9 +86,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .then((p) => setAvatarUrl(p?.avatar ?? null))
       .catch(() => {});
   }, []);
-  const initials = (user?.first_name || user?.username || "?")
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = initialsOf(
+    user?.first_name || user?.username,
+    user?.last_name
+  );
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 

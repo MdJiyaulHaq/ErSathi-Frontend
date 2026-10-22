@@ -41,6 +41,7 @@ import {
   uploadAvatar,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/initials";
 import {
   FontSizePref,
   getFontSize,
@@ -512,9 +513,10 @@ function Settings() {
               />
             ) : (
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[17px] font-semibold text-accent">
-                {(user?.first_name || user?.username || "?")
-                  .slice(0, 2)
-                  .toUpperCase()}
+                {initialsOf(
+                  user?.first_name || user?.username,
+                  user?.last_name
+                )}
               </span>
             )}
             <div className="min-w-0 flex-1">
