@@ -14,7 +14,6 @@ import {
   Info,
   Loader2,
   Lock,
-  LogOut,
   Monitor,
   Moon,
   Sun,
@@ -297,7 +296,7 @@ function Settings() {
   const [loaded, setLoaded] = useState(false);
   const [activeSection, setActiveSection] = useState("profile");
   const [unread, setUnread] = useState<number | null>(null);
-  const [confirmOut, setConfirmOut] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
   // lands above the 40% probe, so the spy would revert the highlight.
@@ -559,10 +558,21 @@ function Settings() {
     setBusy(null);
   }
 
-  function signOut() {
-    logout()
-      .catch(() => {})
-      .finally(() => router.push("/login"));
+  async function deleteAccount() {
+    setBusy("delete");
+    try {
+      await api.delete("/student-profiles/me/");
+      await logout();
+      router.replace("/login");
+    } catch {
+      setConfirmDelete(false);
+      setNote({
+        key: "danger",
+        ok: false,
+        text: "Could not delete — try again.",
+      });
+      setBusy(null);
+    }
   }
 
   async function savePassword(e: React.FormEvent) {
@@ -811,26 +821,6 @@ function Settings() {
           </form>
         </Section>
 
-        {/* ---- Sign out ---- */}
-        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-          <button
-            type="button"
-            onClick={() => setConfirmOut(true)}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-[15px] font-semibold text-danger transition-colors hover:bg-danger/20 sm:w-auto sm:px-6"
-          >
-            <LogOut size={16} />
-            Sign out
-          </button>
-        </div>
-
-        <ConfirmDialog
-          open={confirmOut}
-          title="Sign out?"
-          message="You'll need to sign back in to continue your sessions and streaks."
-          confirmLabel="Sign out"
-          onConfirm={signOut}
-          onCancel={() => setConfirmOut(false)}
-        />
           </Group>
 
           <Group label="Learning">
@@ -1122,6 +1112,39 @@ function Settings() {
           </p>
         </div>
           </Group>
+
+          {/* ---- Danger zone ---- */}
+          <section className="mt-6 rounded-2xl border border-danger/40 bg-surface p-5">
+            <h2 className="text-[15px] font-semibold text-danger">
+              Danger zone
+            </h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">
+              Deleting signs you out on every device. Sign back in within{" "}
+              <strong className="font-medium text-ink">30 days</strong> and
+              everything is restored — after that, your data is gone
+              permanently.
+            </p>
+            <button
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy === "delete"}
+              className="mt-4 h-10 rounded-xl border border-danger/50 px-4 text-[14px] font-medium text-danger transition-colors hover:bg-danger-soft disabled:opacity-50"
+            >
+              Delete account
+            </button>
+            {note?.key === "danger" && (
+              <div className="mt-3">
+                <Note ok={note.ok} text={note.text} />
+              </div>
+            )}
+          </section>
+          <ConfirmDialog
+            open={confirmDelete}
+            title="Delete your account?"
+            message="You'll be signed out on every device. Sign back in within 30 days and everything is restored — after that it's gone permanently."
+            confirmLabel="Delete account"
+            onConfirm={deleteAccount}
+            onCancel={() => setConfirmDelete(false)}
+          />
         </div>
       </div>
     </div>
