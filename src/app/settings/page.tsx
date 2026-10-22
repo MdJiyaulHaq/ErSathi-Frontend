@@ -813,7 +813,7 @@ function Settings() {
             <button
               type="submit"
               disabled={busy === "pw"}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
+              className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {busy === "pw" && <Loader2 size={16} className="animate-spin" />}
               Update password
