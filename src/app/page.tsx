@@ -1,69 +1,321 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Flame,
+  Medal,
+  Play,
+  Sparkles,
+  Target,
+  Zap,
+} from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { AuthGate, useAuth } from "@/components/auth-gate";
+import {
+  api,
+  ChapterProgress,
+  LeaderboardRow,
+  Paginated,
+  Streak,
+  TodayProgress,
+} from "@/lib/api";
+
+interface DashboardData {
+  streak: Streak | null;
+  today: TodayProgress | null;
+  allTime: LeaderboardRow | null;
+  weeklyRank: number | null;
+  leaders: LeaderboardRow[];
+  courses: ChapterProgress[];
+}
+
+function greeting(name: string) {
+  const h = new Date().getHours();
+  const part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  return `Good ${part}, ${name}`;
+}
+
+const MEDAL = [
+  "bg-gold-soft text-gold",
+  "bg-silver-soft text-silver",
+  "bg-bronze-soft text-bronze",
+] as const;
+
+const COURSE_TILES = [
+  "bg-accent-soft text-accent",
+  "bg-mint-soft text-mint-text",
+  "bg-gold-soft text-gold",
+  "bg-warning-soft text-warning",
+] as const;
+
+function Dashboard() {
+  const user = useAuth();
+  const [data, setData] = useState<DashboardData | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      const [streaks, today, allTime, weekly, courses] = await Promise.all([
+        api
+          .get<Paginated<Streak>>("/gamification/streaks/")
+          .catch(() => null),
+        api
+          .get<TodayProgress>("/progress/study-goals/today/")
+          .catch(() => null),
+        api
+          .get<Paginated<LeaderboardRow>>(
+            `/gamification/leaderboard/?period=all_time&user=${user.id}`
+          )
+          .catch(() => null),
+        api
+          .get<Paginated<LeaderboardRow>>(
+            "/gamification/leaderboard/?period=weekly"
+          )
+          .catch(() => null),
+        api
+          .get<Paginated<ChapterProgress>>(
+            "/progress/chapter-progress/?ordering=-last_accessed"
+          )
+          .catch(() => null),
+      ]);
+      if (cancelled) return;
+
+      const weeklyRows = weekly?.results ?? [];
+      const weeklyIdx = weeklyRows.findIndex((r) => r.user === user.id);
+      setData({
+        streak: streaks?.results?.[0] ?? null,
+        today,
+        allTime: allTime?.results?.[0] ?? null,
+        weeklyRank: weeklyIdx >= 0 ? weeklyIdx + 1 : null,
+        leaders: weeklyRows.slice(0, 3),
+        courses: (courses?.results ?? [])
+          .filter((c) => c.completion_percentage < 100)
+          .slice(0, 3),
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const firstName = user?.first_name || user?.username || "Student";
+  const goal = data?.today;
+  const goalPct =
+    goal && goal.target > 0
+      ? Math.min(100, Math.round((goal.answered / goal.target) * 100))
+      : 0;
+
+  const stats = [
+    {
+      icon: Flame,
+      label: "Day streak",
+      value: data ? String(data.streak?.current_count ?? 0) : "—",
+      tile: "bg-warning-soft text-warning",
+    },
+    {
+      icon: Zap,
+      label: "Total XP",
+      value: data ? String(data.allTime?.total_points ?? 0) : "—",
+      tile: "bg-mint-soft text-mint-text",
+    },
+    {
+      icon: Target,
+      label: "Today's goal",
+      value: goal ? `${goal.answered} / ${goal.target}` : "—",
+      tile: "bg-accent-soft text-accent",
+    },
+    {
+      icon: Medal,
+      label: "Weekly rank",
+      value: data?.weeklyRank ? `#${data.weeklyRank}` : "—",
+      tile: "bg-gold-soft text-gold",
+    },
+  ];
+
+  return (
+    <AppShell>
+      <div className="flex flex-col gap-6">
+        {/* Gradient hero card — the palette's signature */}
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-accent via-[#2f8fff] to-mint p-6 shadow-raised md:p-8">
+          <div className="absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/10" />
+          <div className="absolute -bottom-16 right-20 h-28 w-28 rounded-full bg-white/10" />
+          <div className="relative">
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/80">
+              <Sparkles size={14} />
+              Keep the streak alive
+            </p>
+            <h1 className="mt-2 max-w-md text-[26px] font-semibold leading-tight tracking-tight text-white md:text-[30px]">
+              {greeting(firstName)} — ready for today&apos;s practice?
+            </h1>
+            <Link
+              href="/practice"
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[15px] font-semibold text-accent shadow-card transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            >
+              Continue practicing
+              <ArrowRight size={17} />
+            </Link>
+          </div>
+        </section>
+
+        {/* Tinted stat tiles */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          {stats.map((s) => (
+            <div
+              key={s.label}
+              className={`rounded-2xl p-4 shadow-card transition-transform hover:-translate-y-0.5 ${s.tile}`}
+            >
+              <s.icon size={20} />
+              <p className="mt-3 text-[24px] font-semibold leading-none tracking-tight">
+                {s.value}
+              </p>
+              <p className="mt-1 text-[12px] font-medium opacity-80">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Today's goal */}
+        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-semibold tracking-tight">
+              Daily goal
+            </h2>
+            {goal && (
+              <span
+                className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${
+                  goal.goal_met
+                    ? "bg-mint-soft text-mint-text"
+                    : "bg-accent-soft text-accent"
+                }`}
+              >
+                {goal.goal_met ? "Goal met" : "On track"}
+              </span>
+            )}
+          </div>
+          <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-background">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-mint transition-all"
+              style={{ width: `${goalPct}%` }}
+            />
+          </div>
+          <div className="mt-2 flex justify-between text-[13px] text-ink-secondary">
+            <span>
+              {goal ? `${goal.answered} of ${goal.target} questions` : "—"}
+            </span>
+            <span>{goal ? `${goal.remaining} remaining` : ""}</span>
+          </div>
+        </section>
+
+        {/* Continue learning */}
+        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-semibold tracking-tight">
+              Continue learning
+            </h2>
+            <Link
+              href="/practice"
+              className="text-[14px] font-medium text-accent hover:text-accent-hover"
+            >
+              View all
+            </Link>
+          </div>
+          {data && data.courses.length === 0 ? (
+            <p className="mt-4 text-[14px] text-ink-secondary">
+              No chapters in progress yet — start practicing to see them here.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-line">
+              {(data?.courses ?? []).map((c, i) => (
+                <li
+                  key={c.id}
+                  className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0"
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                      COURSE_TILES[i % COURSE_TILES.length]
+                    }`}
+                  >
+                    <Play size={17} className="ml-0.5" fill="currentColor" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium">
+                      {c.chapter_title}
+                    </p>
+                    <p className="truncate text-[13px] text-ink-secondary">
+                      Chapter {c.chapter}
+                    </p>
+                  </div>
+                  <span className="text-[13px] font-semibold text-ink-secondary">
+                    {c.completion_percentage}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Leaderboard preview — medal colors */}
+        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-semibold tracking-tight">
+              This week&apos;s leaders
+            </h2>
+            <Link
+              href="/leaderboard"
+              className="text-[14px] font-medium text-accent hover:text-accent-hover"
+            >
+              Full board
+            </Link>
+          </div>
+          {data && data.leaders.length === 0 ? (
+            <p className="mt-4 text-[14px] text-ink-secondary">
+              No one has scored this week — be the first.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {(data?.leaders ?? []).map((row, i) => {
+                const you = row.user === user?.id;
+                return (
+                  <li
+                    key={row.id}
+                    className={`flex items-center gap-4 rounded-xl px-3 py-2.5 ${
+                      you ? "bg-accent-soft ring-1 ring-accent/30" : ""
+                    }`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
+                        MEDAL[i] ?? "bg-background text-ink-secondary"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    <span
+                      className={`flex-1 text-[15px] ${
+                        you ? "font-semibold text-accent" : "font-medium"
+                      }`}
+                    >
+                      {you ? "You" : row.user_name}
+                    </span>
+                    <span className="text-[13px] font-medium text-ink-secondary">
+                      {row.total_points} XP
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <AuthGate>
+      <Dashboard />
+    </AuthGate>
   );
 }

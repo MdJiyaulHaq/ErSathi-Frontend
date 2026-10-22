@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Bookmark, Loader2, Trash2 } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { AuthGate } from "@/components/auth-gate";
+import { api, BookmarkedItem, Paginated } from "@/lib/api";
+
+const MODEL_TILE: Record<string, string> = {
+  question: "bg-accent-soft text-accent",
+  chapter: "bg-mint-soft text-mint-text",
+  exam: "bg-gold-soft text-gold",
+  study_material: "bg-warning-soft text-warning",
+};
+
+function modelLabel(model: string) {
+  return model.replace(/_/g, " ");
+}
+
+function Bookmarks() {
+  const [items, setItems] = useState<BookmarkedItem[] | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
+
+  useEffect(() => {
+    api
+      .get<Paginated<BookmarkedItem>>("/bookmarks/?page_size=50")
+      .then((p) => setItems(p.results))
+      .catch(() => setItems([]));
+  }, []);
+
+  async function remove(id: number) {
+    setRemoving(id);
+    try {
+      await api.delete(`/bookmarks/${id}/`);
+      setItems((prev) => prev?.filter((b) => b.id !== id) ?? prev);
+    } finally {
+      setRemoving(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 className="mb-6 flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
+        <Bookmark size={22} className="text-accent" />
+        Bookmarks
+      </h1>
+
+      <section className="rounded-2xl border border-line bg-surface shadow-card">
+        {items === null ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 size={24} className="animate-spin text-accent" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
+            <Bookmark size={28} className="text-ink-tertiary" />
+            <p className="text-[14px] font-medium text-ink-secondary">
+              Nothing saved yet — bookmark questions to review later.
+            </p>
+            <Link
+              href="/practice"
+              className="mt-2 text-[14px] font-medium text-accent hover:text-accent-hover"
+            >
+              Go to practice
+            </Link>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {items.map((b) => (
+              <li key={b.id} className="flex items-center gap-4 px-5 py-3.5">
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    MODEL_TILE[b.target_model] ?? "bg-accent-soft text-accent"
+                  }`}
+                >
+                  <Bookmark size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-medium">
+                    {b.target_label}
+                  </p>
+                  <p className="text-[12px] capitalize text-ink-tertiary">
+                    {modelLabel(b.target_model)} · saved{" "}
+                    {new Date(b.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => remove(b.id)}
+                  disabled={removing === b.id}
+                  aria-label="Remove bookmark"
+                  className="rounded-full p-2 text-ink-tertiary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                >
+                  {removing === b.id ? (
+                    <Loader2 size={17} className="animate-spin" />
+                  ) : (
+                    <Trash2 size={17} />
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function BookmarksPage() {
+  return (
+    <AuthGate>
+      <AppShell>
+        <Bookmarks />
+      </AppShell>
+    </AuthGate>
+  );
+}

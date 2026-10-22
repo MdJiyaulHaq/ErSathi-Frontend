@@ -1,26 +1,137 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: toggled via a `.dark` class on <html>.
+   Light is the default; dark ships as a pure token swap. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* macOS-clean light theme — white surfaces, hairlines, blue accent */
+  color-scheme: light;
+  --background: #f5f6f7;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #86868b;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.14);
+
+  --accent: #0a84ff;
+  --accent-hover: #0071e3;
+  --accent-soft: rgba(10, 132, 255, 0.1);
+  --accent-text: #ffffff;
+
+  /* Mint — gamification/success identity (streaks, XP, goal-met) */
+  --mint: #2ebd8f;
+  --mint-soft: rgba(46, 189, 143, 0.12);
+  --mint-text: #1e9a74;
+
+  --danger: #ff3b30;
+  --danger-soft: rgba(255, 59, 48, 0.1);
+  --warning: #ff9500;
+  --warning-soft: rgba(255, 149, 0, 0.12);
+
+  /* Podium medals */
+  --gold: #f5a400;
+  --gold-soft: rgba(245, 164, 0, 0.16);
+  --silver: #8e8e93;
+  --silver-soft: rgba(142, 142, 147, 0.14);
+  --bronze: #b4783c;
+  --bronze-soft: rgba(180, 120, 60, 0.15);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #161618;
+  --surface: #1e1e20;
+  --surface-raised: #2c2c2e;
+  --text: #f5f5f7;
+  --text-secondary: #98989d;
+  --text-tertiary: #6e6e73;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --accent: #409cff;
+  --accent-hover: #6bb0ff;
+  --accent-soft: rgba(64, 156, 255, 0.16);
+  --accent-text: #ffffff;
+
+  --mint: #30d5a0;
+  --mint-soft: rgba(48, 213, 160, 0.14);
+  --mint-text: #4ce3b3;
+
+  --danger: #ff453a;
+  --danger-soft: rgba(255, 69, 58, 0.14);
+  --warning: #ff9f0a;
+  --warning-soft: rgba(255, 159, 10, 0.14);
+
+  --gold: #ffcf4d;
+  --gold-soft: rgba(255, 207, 77, 0.16);
+  --silver: #aeaeb2;
+  --silver-soft: rgba(174, 174, 178, 0.14);
+  --bronze: #d09452;
+  --bronze-soft: rgba(208, 148, 82, 0.15);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--text);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-tertiary: var(--text-tertiary);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-text: var(--mint-text);
+
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-silver: var(--silver);
+  --color-silver-soft: var(--silver-soft);
+  --color-bronze: var(--bronze);
+  --color-bronze-soft: var(--bronze-soft);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont,
+    "SF Pro Text", "Segoe UI", Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+}
+
+/* macOS-style focus ring — accent glow, never purple.
+   Text fields keep their own border/focus-within styling instead. */
+:where(:not(input, textarea, select, [contenteditable="true"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }

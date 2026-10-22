@@ -1,0 +1,256 @@
+/**
+ * Thin client for the ErSathi DRF API (JWT auth via djoser).
+ *
+ * Tokens live in localStorage for development convenience — swap to
+ * httpOnly cookies before production. Refresh-on-401 retries once.
+ */
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const BASE = `${API_URL}/api/v1`;
+
+const ACCESS_KEY = "ersathi.access";
+const REFRESH_KEY = "ersathi.refresh";
+
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(ACCESS_KEY);
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REFRESH_KEY);
+}
+
+export function setTokens(access: string, refresh?: string) {
+  localStorage.setItem(ACCESS_KEY, access);
+  if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(status: number, body: unknown) {
+    super(`API ${status}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  const refresh = getRefreshToken();
+  if (!refresh) return false;
+  const res = await fetch(`${BASE}/auth/jwt/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh }),
+  });
+  if (!res.ok) {
+    clearTokens();
+    return false;
+  }
+  const data = (await res.json()) as { access: string };
+  setTokens(data.access);
+  return true;
+}
+
+interface RequestOptions extends Omit<RequestInit, "body"> {
+  body?: unknown;
+  /** skip the Authorization header (public endpoints) */
+  anonymous?: boolean;
+}
+
+async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+  retried = false
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+  if (!options.anonymous) {
+    const token = getAccessToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (res.status === 401 && !options.anonymous && !retried) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return request<T>(path, options, true);
+  }
+
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string, options?: RequestOptions) =>
+    request<T>(path, { ...options, method: "GET" }),
+  post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { ...options, method: "POST", body }),
+  patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { ...options, method: "PATCH", body }),
+  delete: <T>(path: string, options?: RequestOptions) =>
+    request<T>(path, { ...options, method: "DELETE" }),
+};
+
+/** DRF paginated envelope used by every list endpoint. */
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+/* ---- auth ---- */
+
+export interface AuthTokens {
+  access: string;
+  refresh: string;
+}
+
+export interface RegisterPayload {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export async function register(payload: RegisterPayload): Promise<void> {
+  await api.post("/auth/users/", payload, { anonymous: true });
+}
+
+export async function login(
+  username: string,
+  password: string
+): Promise<AuthTokens> {
+  const tokens = await api.post<AuthTokens>(
+    "/auth/jwt/create/",
+    { username, password },
+    { anonymous: true }
+  );
+  setTokens(tokens.access, tokens.refresh);
+  return tokens;
+}
+
+export async function logout() {
+  clearTokens();
+}
+
+export interface CurrentUser {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+}
+
+export function getCurrentUser(): Promise<CurrentUser> {
+  return api.get<CurrentUser>("/auth/users/me/");
+}
+
+/* ---- domain types ---- */
+
+export interface Streak {
+  id: number;
+  user: number;
+  current_count: number;
+  longest_count: number;
+  last_active_date: string;
+}
+
+export interface LeaderboardRow {
+  id: number;
+  user: number;
+  user_name: string;
+  period: "all_time" | "weekly" | "monthly";
+  period_key: string;
+  total_points: number;
+  last_updated: string;
+}
+
+export interface ChapterProgress {
+  id: number;
+  user: number;
+  chapter: number;
+  chapter_title: string;
+  completion_percentage: number;
+  start_date: string;
+  completion_date: string | null;
+  last_accessed: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  message: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface AnswerOption {
+  id: number;
+  question: number;
+  text: string;
+  is_correct: boolean;
+  position: number;
+  shuffle: boolean;
+}
+
+export interface Question {
+  id: number;
+  question_type: string;
+  stem: number | null;
+  chapter: number;
+  topic: number | null;
+  text: string;
+  explanation: string;
+  marks: number;
+  difficulty: string;
+  status: string;
+  options: AnswerOption[];
+}
+
+export interface QuestionAttempt {
+  id: number;
+  user: number;
+  question: number;
+  selected_answer: number;
+  is_correct: boolean;
+  source: string;
+  answered_at: string;
+  time_taken: number | null;
+}
+
+export interface BookmarkedItem {
+  id: number;
+  user: number;
+  content_type: number;
+  object_id: number;
+  target_model: string;
+  target_label: string;
+  created_at: string;
+}
+
+export interface TodayProgress {
+  date: string;
+  target: number;
+  answered: number;
+  correct: number;
+  remaining: number;
+  goal_met: boolean;
+  is_active: boolean;
+}
