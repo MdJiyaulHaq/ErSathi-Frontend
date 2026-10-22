@@ -15,6 +15,7 @@ import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
+  getMyProfile,
   LeaderboardRow,
   Paginated,
   Streak,
@@ -44,6 +45,7 @@ function Profile() {
   const [xp, setXp] = useState<number | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
+  const [avatar, setAvatar] = useState<string | null>(null);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -67,6 +69,9 @@ function Profile() {
         setGoal(g);
         if (g) setTarget(String(g.daily_question_target));
       })
+      .catch(() => {});
+    getMyProfile()
+      .then((p) => setAvatar(p?.avatar ?? null))
       .catch(() => {});
     api
       .get<Paginated<UserBadge>>(
@@ -110,9 +115,18 @@ function Profile() {
     <div className="mx-auto max-w-2xl">
       {/* Identity card */}
       <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
-        <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-[22px] font-bold text-accent-text">
-          {initials}
-        </span>
+        {avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatar}
+            alt=""
+            className="h-16 w-16 rounded-2xl object-cover"
+          />
+        ) : (
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-[22px] font-bold text-accent-text">
+            {initials}
+          </span>
+        )}
         <div className="min-w-0">
           <h1 className="truncate text-[22px] font-semibold tracking-tight">
             {user?.first_name || user?.username}

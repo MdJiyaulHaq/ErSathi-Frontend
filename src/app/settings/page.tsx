@@ -6,6 +6,7 @@ import {
   ALargeSmall,
   Bell,
   BookOpen,
+  Camera,
   CheckCheck,
   CheckCircle2,
   GraduationCap,
@@ -37,6 +38,7 @@ import {
   setPassword,
   StudentProfile,
   updateMyProfile,
+  uploadAvatar,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
@@ -167,6 +169,7 @@ function Settings() {
   const [loaded, setLoaded] = useState(false);
   const [activeSection, setActiveSection] = useState("profile");
   const [unread, setUnread] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
   // lands above the 40% probe, so the spy would revert the highlight.
   const spyOn = useRef(true);
@@ -275,6 +278,26 @@ function Settings() {
     const userStop = () => cancel();
     window.addEventListener("wheel", userStop, { once: true });
     window.addEventListener("touchmove", userStop, { once: true });
+  }
+
+  async function onAvatarPicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy("avatar");
+    try {
+      const p = await uploadAvatar(file);
+      setProfile(p);
+      setNote({ key: "profile", ok: true, text: "Photo updated." });
+    } catch {
+      setNote({
+        key: "profile",
+        ok: false,
+        text: "Upload failed — try another image.",
+      });
+    } finally {
+      setBusy(null);
+      e.target.value = "";
+    }
   }
 
   async function markAllRead() {
@@ -479,9 +502,50 @@ function Settings() {
           title="Profile"
           hint="How your name and details appear"
         >
-          <p className="-mt-1 mb-3 text-[13px] text-ink-tertiary">
-            @{user?.username} · {user?.email}
-          </p>
+          <div className="-mt-1 mb-4 flex items-center gap-4">
+            {profile?.avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={profile.avatar}
+                alt=""
+                className="h-14 w-14 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[17px] font-semibold text-accent">
+                {(user?.first_name || user?.username || "?")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-medium">
+                {user?.first_name || user?.username}
+              </p>
+              <p className="truncate text-[13px] text-ink-tertiary">
+                @{user?.username} · {user?.email}
+              </p>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={onAvatarPicked}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy === "avatar"}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-background px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+            >
+              {busy === "avatar" ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Camera size={14} />
+              )}
+              Change photo
+            </button>
+          </div>
           <form onSubmit={saveProfile} className="grid gap-3 sm:grid-cols-2">
             <FieldRow label="First name">
               <input

@@ -69,8 +69,11 @@ async function request<T>(
   options: RequestOptions = {},
   retried = false
 ): Promise<T> {
+  // FormData bodies (file uploads) pass through untouched — the
+  // browser sets the multipart Content-Type with its boundary.
+  const isForm = options.body instanceof FormData;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(isForm ? {} : { "Content-Type": "application/json" }),
     ...(options.headers as Record<string, string>),
   };
   if (!options.anonymous) {
@@ -81,7 +84,12 @@ async function request<T>(
   const res = await fetch(`${BASE}${path}`, {
     ...options,
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body:
+      options.body !== undefined
+        ? isForm
+          ? (options.body as BodyInit)
+          : JSON.stringify(options.body)
+        : undefined,
   });
 
   if (res.status === 401 && !options.anonymous && !retried) {
@@ -174,6 +182,7 @@ export interface LeaderboardRow {
   id: number;
   user: number;
   user_name: string;
+  avatar_url: string | null;
   period: "all_time" | "weekly" | "monthly";
   period_key: string;
   total_points: number;
@@ -304,6 +313,13 @@ export async function updateMyProfile(
   return api.patch<StudentProfile>("/student-profiles/me/", patch);
 }
 
+/** Upload a profile photo (multipart). Returns the updated profile. */
+export async function uploadAvatar(file: File): Promise<StudentProfile> {
+  const form = new FormData();
+  form.append("avatar", file);
+  return api.patch<StudentProfile>("/student-profiles/me/", form);
+}
+
 export async function setPassword(
   currentPassword: string,
   newPassword: string
@@ -327,6 +343,8 @@ export interface StudentProfile {
   last_name: string;
   university: string;
   phone: string;
+  /** Full URL when a photo is stored, else null */
+  avatar: string | null;
 }
 
 export interface Subject {

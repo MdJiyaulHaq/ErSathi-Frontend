@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Trophy } from "lucide-react";
+import { Crown, Loader2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
@@ -16,11 +16,14 @@ const PERIODS = [
   { key: "all_time", label: "All time" },
 ] as const;
 
-const MEDAL = [
-  "bg-gold-soft text-gold",
-  "bg-silver-soft text-silver",
-  "bg-bronze-soft text-bronze",
+// Podium step styling by rank — #1 tallest, gold; #2 silver; #3 bronze.
+const STEP = [
+  "h-20 bg-gold-soft text-gold",
+  "h-14 bg-silver-soft text-silver",
+  "h-10 bg-bronze-soft text-bronze",
 ] as const;
+const RING = ["ring-gold", "ring-silver", "ring-bronze"] as const;
+const MEDAL_EMOJI = ["🥇", "🥈", "🥉"] as const;
 
 function Leaderboard() {
   const user = useAuth();
@@ -81,6 +84,12 @@ function Leaderboard() {
   }
 
   const rows = data && data.period === period ? data.rows : null;
+  // Top 3 leave the list for the podium; rendered 2nd–1st–3rd left→right.
+  const podium = rows ? rows.slice(0, 3) : [];
+  const podiumOrder = [podium[1], podium[0], podium[2]].filter(
+    (r): r is LeaderboardRow => r !== undefined
+  );
+  const rest = rows ? rows.slice(3) : [];
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -119,40 +128,121 @@ function Leaderboard() {
             No scores in this period yet — be the first.
           </p>
         ) : (
-          <ul className="divide-y divide-line">
-            {rows.map((row, i) => {
-              const you = row.user === user?.id;
-              return (
-                <li
-                  key={row.id}
-                  className={cn(
-                    "flex items-center gap-4 px-5 py-3.5",
-                    you && "bg-accent-soft/50"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold",
-                      MEDAL[i] ?? "bg-background text-ink-secondary"
-                    )}
+          <>
+            {/* Podium — top 3, silver left / gold center / bronze right */}
+            <div className="grid grid-cols-3 items-end gap-3 px-6 pb-0 pt-6">
+              {podiumOrder.map((row) => {
+                const rank = podium.indexOf(row) + 1;
+                const you = row.user === user?.id;
+                return (
+                  <div
+                    key={row.id}
+                    className="flex flex-col items-center gap-1.5"
                   >
-                    {i + 1}
-                  </span>
-                  <span
-                    className={cn(
-                      "flex-1 truncate text-[15px] font-medium",
-                      you && "font-semibold text-accent"
-                    )}
-                  >
-                    {you ? "You" : row.user_name}
-                  </span>
-                  <span className="text-[14px] font-semibold tabular-nums text-ink-secondary">
-                    {row.total_points} XP
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="relative">
+                      {rank === 1 && (
+                        <Crown
+                          size={17}
+                          className="absolute -top-3.5 left-1/2 -translate-x-1/2 -rotate-12 fill-gold-soft text-gold"
+                        />
+                      )}
+                      {row.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={row.avatar_url}
+                          alt=""
+                          className={cn(
+                            "shrink-0 rounded-full object-cover ring-2",
+                            RING[rank - 1],
+                            rank === 1 ? "h-16 w-16" : "h-12 w-12"
+                          )}
+                        />
+                      ) : (
+                        <span
+                          className={cn(
+                            "flex shrink-0 items-center justify-center rounded-full bg-surface-raised font-semibold text-ink-secondary ring-2",
+                            RING[rank - 1],
+                            rank === 1
+                              ? "h-16 w-16 text-[16px]"
+                              : "h-12 w-12 text-[13px]"
+                          )}
+                        >
+                          {(row.user_name || "?").slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={cn(
+                        "max-w-full truncate text-[13px] font-medium",
+                        you && "font-semibold text-accent"
+                      )}
+                    >
+                      {you ? "You" : row.user_name}
+                    </p>
+                    <p className="text-[12px] tabular-nums text-ink-secondary">
+                      {row.total_points} XP
+                    </p>
+                    <div
+                      className={cn(
+                        "flex w-full items-center justify-center rounded-t-xl",
+                        STEP[rank - 1]
+                      )}
+                    >
+                      <span className="text-[28px] leading-none">
+                        {MEDAL_EMOJI[rank - 1]}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {rest.length > 0 && (
+              <ul className="divide-y divide-line border-t border-line">
+                {rest.map((row, i) => {
+                  const you = row.user === user?.id;
+                  return (
+                    <li
+                      key={row.id}
+                      className={cn(
+                        "flex items-center gap-4 px-5 py-3.5",
+                        you && "bg-accent-soft/50"
+                      )}
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-[13px] font-bold text-ink-secondary">
+                        {i + 4}
+                      </span>
+                      {row.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={row.avatar_url}
+                          alt=""
+                          className="h-8 w-8 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[11px] font-semibold text-ink-secondary">
+                          {(row.user_name || "?")
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "flex-1 truncate text-[15px] font-medium",
+                          you && "font-semibold text-accent"
+                        )}
+                      >
+                        {you ? "You" : row.user_name}
+                      </span>
+                      <span className="text-[14px] font-semibold tabular-nums text-ink-secondary">
+                        {row.total_points} XP
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
         )}
         {data?.hasMore && (
           <div className="flex justify-center border-t border-line px-5 py-3">

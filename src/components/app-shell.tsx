@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Bookmark,
   BookOpen,
@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getMyProfile } from "@/lib/api";
 import { initUIPrefs } from "@/lib/ui-prefs";
 import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
@@ -77,6 +78,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Reapply stored theme/font-size and follow OS changes on "system".
   useEffect(() => initUIPrefs(), []);
+  // Topbar avatar photo — initials stay as the fallback.
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  useEffect(() => {
+    getMyProfile()
+      .then((p) => setAvatarUrl(p?.avatar ?? null))
+      .catch(() => {});
+  }, []);
   const initials = (user?.first_name || user?.username || "?")
     .slice(0, 2)
     .toUpperCase();
@@ -133,13 +141,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/profile"
               aria-label="Profile"
               className={cn(
-                "ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-semibold transition-shadow",
+                "ml-1 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[12px] font-semibold transition-shadow",
                 isActive("/profile")
                   ? "bg-accent text-accent-text ring-2 ring-accent/40"
                   : "bg-accent-soft text-accent hover:ring-2 hover:ring-accent/30"
               )}
             >
-              {initials}
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  className="h-full w-full rounded-full object-cover"
+                />
+              ) : (
+                initials
+              )}
             </Link>
           </div>
         </header>
