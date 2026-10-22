@@ -20,6 +20,7 @@ import {
   LeaderboardRow,
   Paginated,
   Streak,
+  StudentProfile,
   clearTokens,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -47,7 +48,7 @@ function Profile() {
   const [xp, setXp] = useState<number | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
@@ -74,7 +75,7 @@ function Profile() {
       })
       .catch(() => {});
     getMyProfile()
-      .then((p) => setAvatar(p?.avatar ?? null))
+      .then(setProfile)
       .catch(() => {});
     api
       .get<Paginated<UserBadge>>(
@@ -114,15 +115,18 @@ function Profile() {
     user?.first_name || user?.username,
     user?.last_name
   );
+  const fullName = [user?.first_name, user?.last_name]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="mx-auto max-w-2xl">
       {/* Identity card */}
       <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
-        {avatar ? (
+        {profile?.avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={avatar}
+            src={profile.avatar}
             alt=""
             className="h-16 w-16 rounded-2xl object-cover"
           />
@@ -133,11 +137,20 @@ function Profile() {
         )}
         <div className="min-w-0">
           <h1 className="truncate text-[22px] font-semibold tracking-tight">
-            {user?.first_name || user?.username}
+            {fullName || user?.username}
           </h1>
-          <p className="truncate text-[14px] text-ink-secondary">
-            @{user?.username} · {user?.email}
-          </p>
+          {fullName && (
+            <p className="truncate text-[14px] text-ink-secondary">
+              @{user?.username}
+            </p>
+          )}
+          {(profile?.program_name || profile?.university) && (
+            <p className="truncate text-[13px] text-ink-tertiary">
+              {[profile?.program_name, profile?.university]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
       </section>
 

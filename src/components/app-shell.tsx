@@ -33,7 +33,7 @@ const NAV = [
 const SIDEBAR_NAV = [
   ...NAV.slice(0, 4),
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { href: "/profile", label: "Profile", icon: User },
+  // Settings is pinned below the divider (see render) — not in the list.
 ] as const;
 
 function NavItem({
