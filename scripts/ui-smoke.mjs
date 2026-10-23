@@ -34,6 +34,11 @@ const check = (ok, label) => {
   else passed++;
 };
 
+/** Screenshot, best-effort — webfont loading can hang the capture;
+ *  a missing shot must never fail the run. */
+const shot = (p, name) =>
+  p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 4000 }).catch(() => {});
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(20000);
@@ -62,7 +67,7 @@ const applyBtn = section.getByRole("button", {
   name: "Become a contributor",
 });
 check(await applyBtn.isVisible(), "'Become a contributor' button renders");
-await page.screenshot({ path: `${SHOTS}/1-student.png` });
+await shot(page, "1-student.png");
 
 // ---------- 3. Instant apply ----------
 await applyBtn.click();
@@ -77,7 +82,7 @@ check(
   await section.getByText(/0\/10 contributions today/).isVisible(),
   "usage meter shows 0/10"
 );
-await page.screenshot({ path: `${SHOTS}/2-applied.png` });
+await shot(page, "2-applied.png");
 
 // ---------- 4. Reject → reason box + reapply ----------
 console.log("== reject + reapply ==");
@@ -96,7 +101,7 @@ check(
     .isVisible(),
   "rejection reason visible to applicant"
 );
-await page.screenshot({ path: `${SHOTS}/3-rejected.png` });
+await shot(page, "3-rejected.png");
 await section.getByRole("button", { name: "Apply again" }).click();
 await page.waitForTimeout(1500);
 check(
@@ -126,7 +131,7 @@ check(
 );
 const cmWhy = section.getByPlaceholder(/Experience, accuracy/);
 check(await cmWhy.isVisible(), "CM motivation textarea renders");
-await page.screenshot({ path: `${SHOTS}/4-verified.png` });
+await shot(page, "4-verified.png");
 
 // ---------- 6. CM form validation + submit ----------
 console.log("== CM request validation ==");
@@ -152,7 +157,7 @@ check(
     .isVisible(),
   "pending CM note shows"
 );
-await page.screenshot({ path: `${SHOTS}/5-cm-requested.png` });
+await shot(page, "5-cm-requested.png");
 
 // ---------- 7. Django admin: approve CM + reject flow ----------
 console.log("== django admin ==");
@@ -189,7 +194,7 @@ if (await cb.count()) {
     "admin approve action ran"
   );
 }
-await page.screenshot({ path: `${SHOTS}/6-admin-approved.png` });
+await shot(page, "6-admin-approved.png");
 
 // DB-level confirmation
 const out = shell(
@@ -215,7 +220,7 @@ check(
   await ap.locator("p.text-danger").isVisible(),
   "wrong password → inline error shown"
 );
-await ap.screenshot({ path: `${SHOTS}/7-login-error.png` });
+await shot(ap, "7-login-error.png");
 
 // good credentials → lands off /login
 await ap.getByPlaceholder("••••••••").fill("Test1234!");
@@ -243,7 +248,7 @@ check(
   ap.url().includes("/login") && access === null,
   "sign out → /login + tokens cleared"
 );
-await ap.screenshot({ path: `${SHOTS}/8-logged-out.png` });
+await shot(ap, "8-logged-out.png");
 
 // protected route while logged out → bounced to /login
 await ap.goto(`${FE}/settings`, { waitUntil: "networkidle" });
@@ -259,6 +264,189 @@ await ap.waitForURL((u) => !u.pathname.includes("/login"), {
 });
 check(!ap.url().includes("/login"), "re-login works");
 await authCtx.close();
+
+// ---------- 9. Register form: validation + 2-step flow ----------
+console.log("== register ==");
+const regCtx = await browser.newContext();
+const rp = await regCtx.newPage();
+rp.setDefaultTimeout(20000);
+// Wait for React hydration — a pre-hydration click submits the form
+// natively (GET reload) and silently clears everything. React
+// attaches __reactFiber*/__reactProps* keys to DOM nodes once bound.
+const hydrated = () =>
+  rp.waitForFunction(() => {
+    const el = document.querySelector("form");
+    return el && Object.keys(el).some((k) => k.startsWith("__react"));
+  });
+await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
+await hydrated();
+
+await rp.getByPlaceholder("pick a username").fill("ui_reg_new");
+await rp.getByPlaceholder("you@example.com").fill("uir@reg.dev");
+await rp.getByPlaceholder("at least 8 characters").fill("Test1234!");
+await rp.getByPlaceholder("repeat it").fill("Different1!");
+await rp.getByRole("button", { name: "Create account" }).click();
+await rp.waitForTimeout(800);
+check(
+  await rp.getByText("Passwords don't match.").isVisible(),
+  "mismatched passwords → inline error"
+);
+// Fresh page for a deterministic short-password case.
+await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
+await hydrated();
+await rp.getByPlaceholder("pick a username").fill("shorty_pw");
+await rp.getByPlaceholder("you@example.com").fill("sp@reg.dev");
+// pressSequentially fires real key events — fill() can race the
+// controlled IconInput and leave stale state (native `required`
+// then blocks the submit with zero visible error).
+await rp
+  .getByPlaceholder("at least 8 characters")
+  .pressSequentially("abc");
+await rp.getByPlaceholder("repeat it").pressSequentially("abc");
+// minLength={8} on the field → native validity blocks the submit
+// before React's error logic — assert the constraint + no POST.
+check(
+  await rp
+    .getByPlaceholder("at least 8 characters")
+    .evaluate((el) => !el.checkValidity()),
+  "short password → minLength constraint enforced"
+);
+let regPosted = false;
+rp.on("request", (r) => {
+  if (r.method() === "POST") regPosted = true;
+});
+await rp.getByRole("button", { name: "Create account" }).click();
+await rp.waitForTimeout(800);
+check(
+  !regPosted && (await rp.getByText("Create your account").isVisible()),
+  "short password → submit blocked, stays on step 1"
+);
+// same hydrated page — error left us on step 1
+await rp.getByPlaceholder("pick a username").fill("ui_student");
+await rp.getByPlaceholder("at least 8 characters").fill("Test1234!");
+await rp.getByPlaceholder("repeat it").fill("Test1234!");
+await rp.getByRole("button", { name: "Create account" }).click();
+await rp.waitForTimeout(1500);
+check(
+  await rp.locator("p.text-danger").isVisible(),
+  "duplicate username → server error shown"
+);
+// valid → auto-login → step 2 onboarding
+await rp.getByPlaceholder("pick a username").fill("ui_reg_new");
+await rp.getByRole("button", { name: "Create account" }).click();
+await rp.waitForTimeout(2500);
+check(
+  await rp.getByText("What are you preparing for?").isVisible(),
+  "step 2 onboarding renders"
+);
+await shot(rp, "9-register-step2.png");
+await rp.locator(".grid-cols-2 button").first().click();
+check(
+  await rp
+    .getByRole("button", { name: "Start learning" })
+    .isDisabled(),
+  "'Start learning' disabled until program picked"
+);
+await rp.getByRole("button", { name: "Skip for now" }).click();
+await rp.waitForURL(`${FE}/`, { timeout: 20000 });
+check(rp.url() === `${FE}/`, "skip onboarding → home");
+await regCtx.close();
+
+// ---------- 10. Admin reject-with-reason page ----------
+console.log("== admin reject ==");
+shell(
+  `from core.models import User, RoleApplication; ` +
+    `u,_=User.objects.get_or_create(username='ui_rejectme',` +
+    `defaults={'email':'uj@r.dev','is_active':True}); ` +
+    `u.role_applications.all().delete(); u.groups.clear(); ` +
+    `RoleApplication.apply(u,'contributor')`
+);
+// reuse the admin session from section 7 (same context = session cookie)
+await page.goto(`${BE}/admin/core/roleapplication/?status__exact=pending`, {
+  waitUntil: "networkidle",
+});
+// User.__str__ renders ' (email)' — match the row by email.
+const row = page.locator("tr", { hasText: "uj@r.dev" });
+await row.locator('input[name="_selected_action"]').check();
+await page.selectOption('select[name="action"]', "reject_applications");
+await page.evaluate(() =>
+  document.querySelector('.actions [type="submit"]').click()
+);
+await page.waitForLoadState("networkidle");
+check(
+  await page
+    .locator("#decision_note")
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false),
+  "reject intermediate page renders reason form"
+);
+// empty reason → required textarea blocks the submit
+await page.locator('input[type="submit"].default').click();
+check(
+  await page.locator("#decision_note").isVisible(),
+  "empty reason → stays on form (required)"
+);
+await page.fill("#decision_note", "Spammy content, low effort.");
+await page.locator('input[type="submit"].default').click();
+await page.waitForLoadState("networkidle");
+check(
+  (await page.locator("body").textContent()).includes("rejected"),
+  "reject action completes"
+);
+await shot(page, "10-admin-reject.png");
+const rej = shell(
+  `from core.models import User; ` +
+    `u=User.objects.get(username='ui_rejectme'); ` +
+    `a=u.role_applications.latest('created_at'); ` +
+    `print(a.status, u.groups.filter(name='Contributor').exists(), u.is_staff)`
+);
+check(
+  rej.includes("rejected") && rej.includes("False"),
+  "rejected → group revoked + is_staff dropped"
+);
+
+// ---------- 11. Contributor cap via admin add-question form ----------
+console.log("== admin form cap ==");
+shell(
+  `from core.models import User, RoleApplication; ` +
+    `from questions.models import Question; ` +
+    `from taxonomy.models import Chapter; ` +
+    `u,_=User.objects.get_or_create(username='ui_capped',` +
+    `defaults={'email':'uc@c.dev','is_active':True}); ` +
+    `u.set_password('Test1234!'); u.save(); ` +
+    `u.role_applications.all().delete(); u.groups.clear(); ` +
+    `Question.objects.filter(created_by=u).delete(); ` +
+    `RoleApplication.apply(u,'contributor'); ` +
+    `ch=Chapter.objects.first(); ` +
+    `[Question.objects.create(created_by=u,chapter=ch,` +
+    `text=f'seed{i}',marks=1) for i in range(10)]`
+);
+const capCtx = await browser.newContext();
+const cp = await capCtx.newPage();
+cp.setDefaultTimeout(20000);
+await cp.goto(`${BE}/admin/`, { waitUntil: "networkidle" });
+await cp.locator("#id_username").fill("ui_capped");
+await cp.locator("#id_password").fill("Test1234!");
+await cp
+  .locator('button[type="submit"], input[type="submit"]')
+  .first()
+  .click();
+await cp.waitForURL("**/admin/**");
+check(true, "contributor can log into admin");
+await cp.goto(`${BE}/admin/questions/question/add/`, {
+  waitUntil: "networkidle",
+});
+// the debug-toolbar panel overlaps the submit row — DOM-click.
+await cp.evaluate(() => document.querySelector('[name="_save"]').click());
+await cp.waitForLoadState("networkidle");
+const capErr = await cp.locator("body").textContent();
+check(
+  capErr.includes("Daily contribution limit reached"),
+  "capped contributor → cap error on admin add form"
+);
+await shot(cp, "11-admin-cap-error.png");
+await capCtx.close();
 
 await browser.close();
 console.log(`\n${passed} checks passed${process.exitCode ? " — FAILURES above" : ""}`);

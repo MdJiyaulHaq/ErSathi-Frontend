@@ -1,0 +1,36 @@
+# Frontend pre-commit — install once per clone:  pre-commit install
+# Run hooks manually on everything:              pre-commit run --all-files
+#
+# Deliberately NOT in hooks: the Playwright UI suite (scripts/ui-smoke.mjs)
+# needs both dev servers running — gate it as `npm run test:ui` or in CI.
+default_language_version:
+  node: system
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: local
+    hooks:
+      - id: eslint
+        name: ESLint (staged src files)
+        entry: npx eslint
+        language: system
+        files: ^src/.*\.(ts|tsx|js|jsx)$
+      - id: typecheck
+        name: TypeScript typecheck
+        entry: npx tsc --noEmit
+        language: system
+        pass_filenames: false
+        always_run: true
