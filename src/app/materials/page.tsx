@@ -178,7 +178,7 @@ function Materials() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-2xl">
       <div className="mb-5 flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
           <Library size={22} className="text-accent" />
