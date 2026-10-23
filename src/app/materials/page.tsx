@@ -15,10 +15,15 @@ import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { BookmarkButton } from "@/components/bookmark-button";
 import {
+  Chapter,
+  getMyProfile,
+  listChapters,
   listMaterials,
+  listSubjects,
   MaterialType,
   Paginated,
   StudyMaterial,
+  Subject,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
@@ -54,9 +59,38 @@ const FILTERS: { key: MaterialType | "all"; label: string }[] = [
   { key: "VIDEO", label: "Videos" },
 ];
 
+function ScopeChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+        active
+          ? "border-accent bg-accent-soft text-accent"
+          : "border-line bg-surface text-ink-tertiary hover:border-accent/40 hover:text-ink"
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 function Materials() {
   const [data, setData] = useState<Paginated<StudyMaterial> | null>(null);
   const [type, setType] = useState<MaterialType | "all">("all");
+  const [subjectId, setSubjectId] = useState<number | null>(null);
+  const [chapterId, setChapterId] = useState<number | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -71,12 +105,46 @@ function Materials() {
     return () => clearTimeout(t);
   }, [query]);
 
+  // Subject list — scoped to the student's program when known.
+  useEffect(() => {
+    getMyProfile()
+      .then((p) => listSubjects(p?.program))
+      .catch(() => listSubjects())
+      .then(setSubjects)
+      .catch(() => {});
+  }, []);
+
+  // Chapters for the selected subject (state is cleared by the
+  // subject-chip handler — this effect only fetches).
+  useEffect(() => {
+    if (subjectId === null) return;
+    listChapters(subjectId)
+      .then(setChapters)
+      .catch(() => {});
+  }, [subjectId]);
+
+  function pickSubject(id: number | null) {
+    if (id === subjectId) return;
+    setLoading(true);
+    setSubjectId(id);
+    setChapterId(null);
+    setChapters([]);
+  }
+
+  function pickChapter(id: number | null) {
+    if (id === chapterId) return;
+    setLoading(true);
+    setChapterId(id);
+  }
+
   // Reload whenever filters change. `loading` is raised by the
   // filter-click handler; the debounced search keeps showing stale
   // results until fresh ones land (no spinner flicker).
   useEffect(() => {
     listMaterials({
       material_type: type === "all" ? undefined : type,
+      subject: subjectId ?? undefined,
+      chapter: chapterId ?? undefined,
       search: search || undefined,
     })
       .then((p) => {
@@ -86,7 +154,7 @@ function Materials() {
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
-  }, [type, search]);
+  }, [type, subjectId, chapterId, search]);
 
   async function loadMore() {
     if (loadingMore) return;
@@ -94,6 +162,8 @@ function Materials() {
     try {
       const p = await listMaterials({
         material_type: type === "all" ? undefined : type,
+        subject: subjectId ?? undefined,
+        chapter: chapterId ?? undefined,
         search: search || undefined,
         page: page + 1,
       });
@@ -130,7 +200,7 @@ function Materials() {
       </div>
 
       {/* Type filter — segmented control */}
-      <div className="mb-5 inline-flex rounded-xl bg-surface-raised p-1">
+      <div className="mb-4 inline-flex rounded-xl bg-surface-raised p-1">
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -150,6 +220,43 @@ function Materials() {
           </button>
         ))}
       </div>
+
+      {/* Curriculum drill-down — subject chips → chapter chips. */}
+      {subjects.length > 0 && (
+        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+          <ScopeChip
+            label="All subjects"
+            active={subjectId === null}
+            onClick={() => pickSubject(null)}
+          />
+          {subjects.map((s) => (
+            <ScopeChip
+              key={s.id}
+              label={s.name}
+              active={subjectId === s.id}
+              onClick={() => pickSubject(s.id)}
+            />
+          ))}
+        </div>
+      )}
+      {subjectId !== null && chapters.length > 0 && (
+        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+          <ScopeChip
+            label="All chapters"
+            active={chapterId === null}
+            onClick={() => pickChapter(null)}
+          />
+          {chapters.map((ch) => (
+            <ScopeChip
+              key={ch.id}
+              label={`Ch ${ch.chapter_number} · ${ch.title}`}
+              active={chapterId === ch.id}
+              onClick={() => pickChapter(ch.id)}
+            />
+          ))}
+        </div>
+      )}
+      <div className="mb-1" />
 
       {error ? (
         <p className="text-[14px] text-ink-tertiary">
@@ -171,7 +278,6 @@ function Materials() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {data.results.map((m) => {
             const meta = TYPE_META[m.material_type];
-            const scope = m.chapter_title ?? m.program_title;
             const href = m.external_url || m.file;
             const isVideo = m.material_type === "VIDEO" || !m.file;
             return (
@@ -190,9 +296,19 @@ function Materials() {
                       <meta.icon size={11} />
                       {meta.label}
                     </span>
-                    {scope && (
+                    {m.program_title && (
                       <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-tertiary">
-                        {scope}
+                        {m.program_title}
+                      </span>
+                    )}
+                    {m.subject_title && (
+                      <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-tertiary">
+                        {m.subject_title}
+                      </span>
+                    )}
+                    {m.chapter_title && (
+                      <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-tertiary">
+                        {m.chapter_title}
                       </span>
                     )}
                     {m.extension && (

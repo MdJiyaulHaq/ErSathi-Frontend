@@ -623,9 +623,12 @@ export interface StudyMaterial {
   title: string;
   description: string;
   material_type: MaterialType;
-  /** Scope — exactly one is set. */
+  /** Scope — exactly one is set: chapter, subject, or program. */
   chapter: number | null;
   chapter_title: string | null;
+  subject: number | null;
+  /** Resolved label — chapter materials show their parent subject. */
+  subject_title: string | null;
   program: number | null;
   program_title: string | null;
   /** Absolute file URL, or null when the material is an external link. */
@@ -639,6 +642,8 @@ export interface StudyMaterial {
 export interface MaterialFilters {
   material_type?: MaterialType;
   chapter?: number;
+  /** Matches subject-scoped AND chapter materials under the subject. */
+  subject?: number;
   program?: number;
   search?: string;
   page?: number;
