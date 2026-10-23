@@ -311,9 +311,16 @@ function Practice() {
           {pickMode === "subject" ? "Pick a subject" : "Pick a subject first"}
         </h1>
         {subjects === null ? (
-          <div className="mt-6 grid gap-2">
+          <div className="mt-5 grid gap-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 rounded-xl" />
+              <div
+                key={i}
+                className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 shadow-card"
+              >
+                <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-4 shrink-0" />
+              </div>
             ))}
           </div>
         ) : subjects.length === 0 ? (
@@ -357,9 +364,16 @@ function Practice() {
           Pick a chapter
         </h1>
         {chapters === null ? (
-          <div className="mt-6 grid gap-2">
+          <div className="mt-5 grid gap-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 rounded-xl" />
+              <div
+                key={i}
+                className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 shadow-card"
+              >
+                <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-4 shrink-0" />
+              </div>
             ))}
           </div>
         ) : chapters.length === 0 ? (

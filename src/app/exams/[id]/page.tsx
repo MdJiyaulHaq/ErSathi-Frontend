@@ -111,9 +111,10 @@ function ExamDetail() {
           <Skeleton className="h-5 w-24" />
           <Skeleton className="mt-3 h-6 w-1/2" />
           <Skeleton className="mt-2 h-4 w-2/3" />
-          <div className="mt-6 grid grid-cols-2 gap-2">
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl" />
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-14 rounded-xl" />
+            ))}
           </div>
         </div>
       </PageContainer>

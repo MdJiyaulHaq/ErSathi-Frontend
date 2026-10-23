@@ -258,9 +258,13 @@ function Materials() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <li key={i} className={cn(CARD_RAISED, "flex flex-col p-4")}>
-              <Skeleton className="h-5 w-16 rounded-full" />
-              <Skeleton className="mt-2.5 h-4 w-3/4" />
-              <Skeleton className="mt-1.5 h-3 w-1/2" />
+              <div className="mb-2 flex items-center gap-1.5">
+                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-5 w-20 rounded-md" />
+              </div>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="mt-1 h-3 w-full" />
+              <Skeleton className="mt-1 h-3 w-2/3" />
             </li>
           ))}
         </ul>

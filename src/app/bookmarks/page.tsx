@@ -87,12 +87,13 @@ function Bookmarks() {
         {items === null ? (
           <div className="divide-y divide-line">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-5 py-3.5">
-                <Skeleton className="h-9 w-9 rounded-lg" />
+              <div key={i} className="flex items-center gap-4 px-5 py-3.5">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
                 <div className="flex-1 space-y-1.5">
                   <Skeleton className="h-4 w-1/2" />
                   <Skeleton className="h-3 w-1/3" />
                 </div>
+                <Skeleton className="h-4 w-4 shrink-0" />
               </div>
             ))}
           </div>

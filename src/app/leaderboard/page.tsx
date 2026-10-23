@@ -120,10 +120,11 @@ function Leaderboard() {
         {rows === null ? (
           <div className="divide-y divide-line">
             {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-5 py-3.5">
-                <Skeleton className="h-9 w-9 rounded-full" />
+              <div key={i} className="flex items-center gap-4 px-5 py-3.5">
+                <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
                 <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="ml-auto h-4 w-12" />
+                <Skeleton className="ml-auto h-3 w-10" />
               </div>
             ))}
           </div>
