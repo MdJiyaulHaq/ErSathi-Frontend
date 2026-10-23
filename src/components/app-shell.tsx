@@ -24,6 +24,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 const NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/practice", label: "Practice", icon: BookOpen },
+  { href: "/exams", label: "Exams", icon: GraduationCap },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/profile", label: "Profile", icon: User },
