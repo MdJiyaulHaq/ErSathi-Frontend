@@ -1096,6 +1096,8 @@ function Settings() {
             title="Delete your account?"
             message="You'll be signed out on every device. Sign back in within 30 days and everything is restored — after that it's gone permanently."
             confirmLabel="Delete account"
+            requireText={user?.username ?? "DELETE"}
+            busy={busy === "delete"}
             onConfirm={deleteAccount}
             onCancel={() => setConfirmDelete(false)}
           />
