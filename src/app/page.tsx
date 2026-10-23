@@ -23,6 +23,8 @@ import {
   StudentProfile,
   TodayProgress,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 
 interface DashboardData {
@@ -181,7 +183,7 @@ function Dashboard() {
           ))}
         </div>
         {/* Today's goal */}
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <section className={cn(CARD, "p-5")}>
           <div className="flex items-center justify-between">
             <h2 className="text-[17px] font-semibold tracking-tight">
               Daily goal
@@ -213,7 +215,7 @@ function Dashboard() {
         </section>
 
         {/* Continue learning */}
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <section className={cn(CARD, "p-5")}>
           <div className="flex items-center justify-between">
             <h2 className="text-[17px] font-semibold tracking-tight">
               Continue learning
@@ -271,7 +273,7 @@ function Dashboard() {
         </section>
 
         {/* Leaderboard preview — medal colors */}
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <section className={cn(CARD, "p-5")}>
           <div className="flex items-center justify-between">
             <h2 className="text-[17px] font-semibold tracking-tight">
               This week&apos;s leaders

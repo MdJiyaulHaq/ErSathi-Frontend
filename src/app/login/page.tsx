@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GraduationCap, Loader2, Lock, User } from "lucide-react";
 import { ApiError, login } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { IconInput } from "@/components/icon-input";
+import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function LoginPage() {
@@ -55,38 +58,29 @@ export default function LoginPage() {
 
         <form
           onSubmit={onSubmit}
-          className="rounded-2xl border border-line bg-surface p-6 shadow-card"
+          className={cn(CARD, "p-6")}
         >
-          <label className="block text-[13px] font-medium text-ink-secondary">
-            Username
-            <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-line bg-background px-3 transition-colors focus-within:border-accent">
-              <User size={16} className="text-ink-tertiary" />
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                required
-                className="h-11 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
-                placeholder="your username"
-              />
-            </div>
-          </label>
+          <IconInput
+            label="Username"
+            icon={User}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            required
+            placeholder="your username"
+          />
 
-          <label className="mt-4 block text-[13px] font-medium text-ink-secondary">
-            Password
-            <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-line bg-background px-3 transition-colors focus-within:border-accent">
-              <Lock size={16} className="text-ink-tertiary" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                className="h-11 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
-                placeholder="••••••••"
-              />
-            </div>
-          </label>
+          <IconInput
+            className="mt-4"
+            label="Password"
+            icon={Lock}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+            placeholder="••••••••"
+          />
 
           {error && (
             <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger">

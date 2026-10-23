@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
 import { Select, SelectOption } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
@@ -43,6 +44,7 @@ import {
 } from "@/lib/api";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { cn } from "@/lib/cn";
+import { CARD, INPUT } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 import {
   FontSizePref,
@@ -63,9 +65,6 @@ const SECTIONS = [
   { id: "appearance", label: "Appearance", Icon: Monitor },
   { id: "about", label: "About", Icon: Info },
 ] as const;
-
-const INPUT =
-  "h-11 w-full rounded-xl border border-line bg-background px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent placeholder:text-ink-tertiary";
 
 /** Calling codes in the phone picker — Nepal first, then alphabetical.
  *  ISO codes over flag emoji (flags render as ?? on some platforms).
@@ -137,7 +136,7 @@ function Section({
   return (
     <section
       id={id}
-      className="scroll-mt-20 rounded-2xl border border-line bg-surface p-5 shadow-card"
+      className={cn(CARD, "scroll-mt-20 p-5")}
     >
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
@@ -567,9 +566,7 @@ function Settings() {
 
   if (!loaded) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 size={26} className="animate-spin text-accent" />
-      </div>
+      <Loading full />
     );
   }
 
@@ -1044,7 +1041,7 @@ function Settings() {
           <Group label="About">
         <div
           id="about"
-          className="scroll-mt-20 rounded-2xl border border-line bg-surface p-5 shadow-card"
+          className={cn(CARD, "scroll-mt-20 p-5")}
         >
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">

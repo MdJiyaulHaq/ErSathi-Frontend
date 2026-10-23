@@ -20,6 +20,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
 import {
   ApiError,
   Exam,
@@ -31,6 +32,7 @@ import {
   startExam,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD_RAISED } from "@/lib/styles";
 
 /** First human-readable message out of a DRF error body. */
 function firstError(body: unknown): string {
@@ -104,9 +106,7 @@ function ExamDetail() {
 
   if (!exam) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 size={22} className="animate-spin text-ink-tertiary" />
-      </div>
+      <Loading size={22} />
     );
   }
 
@@ -128,7 +128,7 @@ function ExamDetail() {
         Exams
       </Link>
 
-      <div className="rounded-2xl bg-surface-raised p-6 shadow-card">
+      <div className={cn(CARD_RAISED, "p-6")}>
         <div className="mb-1 flex items-center gap-2">
           <GraduationCap size={20} className="text-accent" />
           <h1 className="text-[20px] font-semibold tracking-tight">
@@ -280,7 +280,7 @@ function ExamDetail() {
           <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">
             Your attempts
           </p>
-          <ul className="divide-y divide-line rounded-2xl bg-surface-raised shadow-card">
+          <ul className={cn(CARD_RAISED, "divide-y divide-line")}>
             {finished.map((a) => (
               <li key={a.id}>
                 <Link

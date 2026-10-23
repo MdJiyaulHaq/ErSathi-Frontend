@@ -25,6 +25,7 @@ import {
   clearTokens,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 
 interface StudyGoal {
@@ -127,7 +128,7 @@ function Profile() {
   return (
     <PageContainer>
       {/* Identity card */}
-      <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "flex items-center gap-4 p-6")}>
         {profile?.avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -188,7 +189,7 @@ function Profile() {
         </div>
       </div>
       {/* Badges */}
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
           <Award size={18} className="text-gold" />
           Badges
@@ -232,7 +233,7 @@ function Profile() {
 
       {/* 
       {/* Daily goal editor */}
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
           <Target size={18} className="text-accent" />
           Daily question goal
@@ -273,7 +274,10 @@ function Profile() {
       {/* Sign out */}
       <button
         onClick={() => setConfirmOut(true)}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3.5 text-[15px] font-semibold text-danger shadow-card transition-colors hover:bg-danger-soft"
+        className={cn(
+          CARD,
+          "mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-[15px] font-semibold text-danger transition-colors hover:bg-danger-soft"
+        )}
       >
         <LogOut size={17} />
         Sign out

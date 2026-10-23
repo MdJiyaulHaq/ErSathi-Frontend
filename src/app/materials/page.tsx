@@ -6,7 +6,6 @@ import {
   ExternalLink,
   FileText,
   Library,
-  Loader2,
   Play,
   ScrollText,
   Search,
@@ -14,6 +13,9 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { PageContainer } from "@/components/page-container";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
+import { Loading } from "@/components/loading";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { SegmentedControl } from "@/components/segmented-control";
 import {
@@ -28,6 +30,7 @@ import {
   Subject,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD_RAISED } from "@/lib/styles";
 
 // Exam-adjacent types (PAST_PAPER, PRACTICE_SET) are intentionally not
 // filterable here — those live in the Exams section.
@@ -182,10 +185,7 @@ function Materials() {
   return (
     <PageContainer>
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
-          <Library size={22} className="text-accent" />
-          Materials
-        </h1>
+        <PageHeader icon={Library} title="Materials" />
         <div className="relative w-48 sm:w-64">
           <Search
             size={14}
@@ -255,17 +255,14 @@ function Materials() {
           Couldn&apos;t load materials — check your connection and retry.
         </p>
       ) : loading || data === null ? (
-        <div className="flex justify-center py-16">
-          <Loader2 size={22} className="animate-spin text-ink-tertiary" />
-        </div>
+        <Loading size={22} />
       ) : data.results.length === 0 ? (
-        <div className="rounded-2xl bg-surface-raised px-6 py-12 text-center shadow-card">
-          <Library size={28} className="mx-auto mb-3 text-ink-tertiary" />
-          <p className="text-[15px] font-medium">Nothing found</p>
-          <p className="mt-1 text-[13px] text-ink-tertiary">
-            {search ? `No materials match "${search}".` : "Try a different filter."}
-          </p>
-        </div>
+        <EmptyState
+          framed
+          icon={Library}
+          title="Nothing found"
+          body={search ? `No materials match "${search}".` : "Try a different filter."}
+        />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {data.results.map((m) => {
@@ -275,7 +272,7 @@ function Materials() {
             return (
               <li
                 key={m.id}
-                className="group flex flex-col rounded-2xl bg-surface-raised p-4 shadow-card"
+                className={cn(CARD_RAISED, "group flex flex-col p-4")}
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">

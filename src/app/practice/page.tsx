@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
+import { EmptyState } from "@/components/empty-state";
 import { AuthGate } from "@/components/auth-gate";
 import {
   api,
@@ -33,6 +35,7 @@ import {
 } from "@/lib/api";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 
@@ -253,7 +256,7 @@ function Practice() {
             onClick={() =>
               startSession({ label: "Quick practice" })
             }
-            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+            className={cn(CARD, "group p-5 text-left transition-transform hover:-translate-y-0.5")}
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-text">
               <Shuffle size={19} />
@@ -265,7 +268,7 @@ function Practice() {
           </button>
           <button
             onClick={() => loadSubjects("subject")}
-            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+            className={cn(CARD, "group p-5 text-left transition-transform hover:-translate-y-0.5")}
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-soft text-mint">
               <BookOpen size={19} />
@@ -277,7 +280,7 @@ function Practice() {
           </button>
           <button
             onClick={() => loadSubjects("chapter")}
-            className="group rounded-2xl border border-line bg-surface p-5 text-left shadow-card transition-transform hover:-translate-y-0.5"
+            className={cn(CARD, "group p-5 text-left transition-transform hover:-translate-y-0.5")}
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-soft text-gold">
               <Layers size={19} />
@@ -308,9 +311,7 @@ function Practice() {
           {pickMode === "subject" ? "Pick a subject" : "Pick a subject first"}
         </h1>
         {subjects === null ? (
-          <div className="mt-16 flex justify-center">
-            <Loader2 size={24} className="animate-spin text-accent" />
-          </div>
+          <Loading className="mt-16 py-0" />
         ) : subjects.length === 0 ? (
           <p className="mt-8 text-[14px] text-ink-secondary">
             No subjects linked to your program yet.
@@ -352,9 +353,7 @@ function Practice() {
           Pick a chapter
         </h1>
         {chapters === null ? (
-          <div className="mt-16 flex justify-center">
-            <Loader2 size={24} className="animate-spin text-accent" />
-          </div>
+          <Loading className="mt-16 py-0" />
         ) : chapters.length === 0 ? (
           <p className="mt-8 text-[14px] text-ink-secondary">
             No chapters in this subject yet.
@@ -390,26 +389,24 @@ function Practice() {
 
   if (questions === null) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 size={26} className="animate-spin text-accent" />
-      </div>
+      <Loading full />
     );
   }
 
   if (questions.length === 0) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
-        <CircleSlash size={32} className="text-ink-tertiary" />
-        <p className="text-[15px] font-medium text-ink-secondary">
-          No published questions under {scope.label} yet.
-        </p>
+      <EmptyState
+        icon={CircleSlash}
+        title={`No published questions under ${scope.label} yet.`}
+        className="flex min-h-[50vh] flex-col items-center justify-center"
+      >
         <button
           onClick={backToPicker}
-          className="mt-1 text-[13px] font-medium text-accent hover:text-accent-hover"
+          className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
         >
           Back to modes
         </button>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -450,7 +447,7 @@ function Practice() {
 
         {/* Per-question review — the "results at the end" payoff. */}
         {history.length > 0 && (
-          <section className="mt-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <section className={cn(CARD, "mt-4 p-5")}>
             <h2 className="text-[15px] font-semibold">Review</h2>
             <div className="mt-3 flex flex-col gap-2.5">
               {history.map((h, i) => {
@@ -550,7 +547,7 @@ function Practice() {
         />
       </div>
 
-      <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "p-6")}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent">
@@ -665,9 +662,7 @@ export default function PracticePage() {
       <AppShell>
         <Suspense
           fallback={
-            <div className="flex min-h-[50vh] items-center justify-center">
-              <Loader2 size={26} className="animate-spin text-accent" />
-            </div>
+            <Loading full />
           }
         >
           <Practice />

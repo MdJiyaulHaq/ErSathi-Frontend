@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
 import { AuthGate } from "@/components/auth-gate";
 import {
   answerExamAttempt,
@@ -30,6 +31,7 @@ import {
   submitExamAttempt,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD_RAISED } from "@/lib/styles";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 
@@ -226,9 +228,7 @@ function AttemptRunner() {
 
   if (!attempt || !exam) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 size={22} className="animate-spin text-ink-tertiary" />
-      </div>
+      <Loading size={22} />
     );
   }
 
@@ -303,7 +303,7 @@ function AttemptRunner() {
       <div className="flex flex-col gap-4 md:flex-row">
         {/* Slot navigator */}
         <div className="order-2 md:order-1 md:w-52 md:shrink-0">
-          <div className="rounded-2xl bg-surface-raised p-3 shadow-card">
+          <div className={cn(CARD_RAISED, "p-3")}>
             <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">
               {answered} / {paper.length} answered
             </p>
@@ -341,7 +341,7 @@ function AttemptRunner() {
         <div className="order-1 min-w-0 flex-1 md:order-2">
           {inProgress || attempt.status === "completed" ? (
             !current ? (
-              <div className="rounded-2xl bg-surface-raised p-8 text-center shadow-card">
+              <div className={cn(CARD_RAISED, "p-8 text-center")}>
                 <p className="text-[14px] text-ink-tertiary">
                   This paper has no questions.
                 </p>
@@ -358,7 +358,7 @@ function AttemptRunner() {
               />
             )
           ) : (
-            <div className="rounded-2xl bg-surface-raised p-8 text-center shadow-card">
+            <div className={cn(CARD_RAISED, "p-8 text-center")}>
               <p className="text-[14px] text-ink-tertiary">
                 This attempt is {attempt.status}.
               </p>
@@ -405,7 +405,7 @@ function QuestionCard({
   onPick: (optionId: number | null) => void;
 }) {
   return (
-    <div className="rounded-2xl bg-surface-raised p-5 shadow-card">
+    <div className={cn(CARD_RAISED, "p-5")}>
       <div className="mb-3 flex items-center justify-between text-[12px] text-ink-tertiary">
         <span>
           Question {idx + 1} of {total}
@@ -514,7 +514,7 @@ function Results({ exam, attempt }: { exam: Exam; attempt: ExamAttempt }) {
   return (
     <div className="space-y-4">
       {/* Score card */}
-      <div className="rounded-2xl bg-surface-raised p-6 text-center shadow-card">
+      <div className={cn(CARD_RAISED, "p-6 text-center")}>
         <p
           className={cn(
             "text-[13px] font-semibold uppercase tracking-wide",

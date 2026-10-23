@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
+import { PageHeader } from "@/components/page-header";
 import { AuthGate } from "@/components/auth-gate";
 import {
   api,
@@ -17,6 +19,7 @@ import {
   TodayProgress,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 
 interface StudyGoal {
   id: number;
@@ -84,21 +87,16 @@ function Goals() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 size={26} className="animate-spin text-accent" />
-      </div>
+      <Loading full />
     );
   }
 
   return (
     <PageContainer className="flex flex-col gap-5">
-      <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
-        <Target size={22} className="text-accent" />
-        Goals
-      </h1>
+      <PageHeader icon={Target} title="Goals" />
 
       {/* Today */}
-      <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "p-6")}>
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-semibold tracking-tight">
             Today&apos;s progress
@@ -137,7 +135,7 @@ function Goals() {
       </section>
 
       {/* Target editor */}
-      <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "p-6")}>
         <h2 className="text-[17px] font-semibold tracking-tight">
           Daily target
         </h2>
@@ -165,7 +163,7 @@ function Goals() {
       </section>
 
       {/* Streak milestones */}
-      <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <section className={cn(CARD, "p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
           <Flame size={18} className="text-warning" />
           Streak milestones

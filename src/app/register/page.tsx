@@ -22,31 +22,11 @@ import {
   Program,
   register,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Select } from "@/components/select";
-
-function Field({
-  label,
-  icon: Icon,
-  children,
-}: {
-  label: string;
-  icon: typeof User;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block text-[13px] font-medium text-ink-secondary">
-      {label}
-      <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-line bg-background px-3 transition-colors focus-within:border-accent">
-        <Icon size={16} className="shrink-0 text-ink-tertiary" />
-        {children}
-      </div>
-    </label>
-  );
-}
-
-const INPUT_CLASS =
-  "h-11 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary";
+import { IconInput } from "@/components/icon-input";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -157,61 +137,54 @@ export default function RegisterPage() {
         {step === 1 && (
         <form
           onSubmit={onSubmit}
-          className="rounded-2xl border border-line bg-surface p-6 shadow-card"
+          className={cn(CARD, "p-6")}
         >
-          <Field label="Username" icon={User}>
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              required
-              className={INPUT_CLASS}
-              placeholder="pick a username"
-            />
-          </Field>
+          <IconInput
+            label="Username"
+            icon={User}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            required
+            placeholder="pick a username"
+          />
 
-          <div className="mt-4">
-            <Field label="Email" icon={AtSign}>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                className={INPUT_CLASS}
-                placeholder="you@example.com"
-              />
-            </Field>
-          </div>
+          <IconInput
+            className="mt-4"
+            label="Email"
+            icon={AtSign}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+            placeholder="you@example.com"
+          />
 
-          <div className="mt-4">
-            <Field label="Password" icon={Lock}>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                required
-                minLength={8}
-                className={INPUT_CLASS}
-                placeholder="at least 8 characters"
-              />
-            </Field>
-          </div>
+          <IconInput
+            className="mt-4"
+            label="Password"
+            icon={Lock}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+            minLength={8}
+            placeholder="at least 8 characters"
+          />
 
-          <div className="mt-4">
-            <Field label="Confirm password" icon={Lock}>
-              <input
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                autoComplete="new-password"
-                required
-                className={INPUT_CLASS}
-                placeholder="repeat it"
-              />
-            </Field>
-          </div>
+          <IconInput
+            className="mt-4"
+            label="Confirm password"
+            icon={Lock}
+            type="password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="new-password"
+            required
+            placeholder="repeat it"
+          />
 
           {error && (
             <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger">
@@ -233,7 +206,7 @@ export default function RegisterPage() {
         {step === 2 && (
           <form
             onSubmit={finish}
-            className="rounded-2xl border border-line bg-surface p-6 shadow-card"
+            className={cn(CARD, "p-6")}
           >
             <p className="text-[13px] font-medium text-ink-secondary">
               Field of study

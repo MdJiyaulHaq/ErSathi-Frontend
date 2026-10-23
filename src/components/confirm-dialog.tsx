@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -35,7 +36,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-card"
+        className={cn(CARD, "relative w-full max-w-sm p-5")}
       >
         <h3 className="text-[16px] font-semibold tracking-tight">{title}</h3>
         <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">

@@ -5,9 +5,12 @@ import { useEffect, useState } from "react";
 import { Bookmark, ChevronRight, Loader2, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
+import { PageHeader } from "@/components/page-header";
 import { AuthGate } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
 import { api, BookmarkedItem, Paginated } from "@/lib/api";
+import { CARD } from "@/lib/styles";
 
 const PAGE_SIZE = 10;
 
@@ -78,16 +81,11 @@ function Bookmarks() {
 
   return (
     <PageContainer>
-      <h1 className="mb-6 flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
-        <Bookmark size={22} className="text-accent" />
-        Bookmarks
-      </h1>
+      <PageHeader icon={Bookmark} title="Bookmarks" className="mb-6" />
 
-      <section className="rounded-2xl border border-line bg-surface shadow-card">
+      <section className={CARD}>
         {items === null ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={24} className="animate-spin text-accent" />
-          </div>
+          <Loading />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <Bookmark size={28} className="text-ink-tertiary" />

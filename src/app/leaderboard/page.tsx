@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Crown, Loader2, Trophy } from "lucide-react";
+import { Crown, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
+import { PageHeader } from "@/components/page-header";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
 import { SegmentedControl } from "@/components/segmented-control";
 import { api, LeaderboardRow, Paginated } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 
 const PAGE_SIZE = 15;
@@ -102,10 +105,7 @@ function Leaderboard() {
   return (
     <PageContainer>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
-          <Trophy size={22} className="text-gold" />
-          Leaderboard
-        </h1>
+        <PageHeader icon={Trophy} title="Leaderboard" iconClassName="text-gold" />
       </div>
 
       {/* Period segmented control — macOS style */}
@@ -116,11 +116,9 @@ function Leaderboard() {
         onChange={setPeriod}
       />
 
-      <section className="rounded-2xl border border-line bg-surface shadow-card">
+      <section className={CARD}>
         {rows === null ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={24} className="animate-spin text-accent" />
-          </div>
+          <Loading />
         ) : rows.length === 0 ? (
           <p className="px-5 py-10 text-center text-[14px] text-ink-secondary">
             No scores in this period yet — be the first.

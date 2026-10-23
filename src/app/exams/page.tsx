@@ -8,14 +8,16 @@ import {
   Clock,
   GraduationCap,
   ListChecks,
-  Loader2,
   Target,
   Timer,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Loading } from "@/components/loading";
 import { SegmentedControl } from "@/components/segmented-control";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { AuthGate } from "@/components/auth-gate";
 import {
   Exam,
@@ -25,6 +27,7 @@ import {
   Paginated,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { CARD_RAISED } from "@/lib/styles";
 
 const TYPE_META: Record<ExamType, { label: string; cls: string }> = {
   MOCK: { label: "Mock Test", cls: "bg-accent-soft text-accent" },
@@ -94,10 +97,7 @@ function Exams() {
   return (
     <PageContainer>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
-          <GraduationCap size={22} className="text-accent" />
-          Exams
-        </h1>
+        <PageHeader icon={GraduationCap} title="Exams" />
       </div>
 
       {/* Type filter */}
@@ -113,21 +113,20 @@ function Exams() {
           Couldn&apos;t load exams — check your connection and retry.
         </p>
       ) : data === null ? (
-        <div className="flex justify-center py-16">
-          <Loader2 size={22} className="animate-spin text-ink-tertiary" />
-        </div>
+        <Loading size={22} />
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl bg-surface-raised px-6 py-12 text-center shadow-card">
-          <GraduationCap size={28} className="mx-auto mb-3 text-ink-tertiary" />
-          <p className="text-[15px] font-medium">No exams available</p>
-          <p className="mt-1 text-[13px] text-ink-tertiary">
-            {filter === "all"
+        <EmptyState
+          framed
+          icon={GraduationCap}
+          title="No exams available"
+          body={
+            filter === "all"
               ? "New exams will appear here when published."
-              : "Try a different filter."}
-          </p>
-        </div>
+              : "Try a different filter."
+          }
+        />
       ) : (
-        <ul className="divide-y divide-line rounded-2xl bg-surface-raised shadow-card">
+        <ul className={cn(CARD_RAISED, "divide-y divide-line")}>
           {rows.map((exam) => {
             const meta = TYPE_META[exam.exam_type];
             const win = windowLabel(exam);
