@@ -14,6 +14,8 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
+import { SegmentedControl } from "@/components/segmented-control";
 import { AuthGate } from "@/components/auth-gate";
 import {
   Exam,
@@ -90,7 +92,7 @@ function Exams() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
           <GraduationCap size={22} className="text-accent" />
@@ -98,23 +100,13 @@ function Exams() {
         </h1>
       </div>
 
-      {/* Type filter — segmented control */}
-      <div className="mb-5 inline-flex rounded-xl bg-surface-raised p-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
-              filter === f.key
-                ? "bg-accent-soft text-accent shadow-sm"
-                : "text-ink-tertiary hover:text-ink"
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {/* Type filter */}
+      <SegmentedControl
+        className="mb-5"
+        options={FILTERS}
+        value={filter}
+        onChange={setFilter}
+      />
 
       {error ? (
         <p className="text-[14px] text-ink-tertiary">
@@ -223,7 +215,7 @@ function Exams() {
           </button>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

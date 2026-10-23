@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
@@ -145,7 +146,7 @@ function Dashboard() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <PageContainer className="flex w-full flex-col gap-6">
         {/* Gradient hero card — the palette's signature */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-accent via-accent-bright to-mint p-6 shadow-raised md:p-8">
           <div className="absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/10" />
@@ -332,7 +333,7 @@ function Dashboard() {
             </ul>
           )}
         </section>
-      </div>
+      </PageContainer>
     </AppShell>
   );
 }

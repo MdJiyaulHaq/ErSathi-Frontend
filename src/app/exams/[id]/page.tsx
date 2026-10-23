@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
+import { PageContainer } from "@/components/page-container";
 import {
   ApiError,
   Exam,
@@ -89,7 +90,7 @@ function ExamDetail() {
 
   if (notFound) {
     return (
-      <div className="mx-auto max-w-2xl py-16 text-center">
+      <PageContainer className="py-16 text-center">
         <p className="text-[15px] font-medium">Exam not found</p>
         <Link
           href="/exams"
@@ -97,7 +98,7 @@ function ExamDetail() {
         >
           Back to exams
         </Link>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -118,7 +119,7 @@ function ExamDetail() {
   const qCount = examQuestionCount(exam);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       <Link
         href="/exams"
         className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink-tertiary transition-colors hover:text-accent"
@@ -326,7 +327,7 @@ function ExamDetail() {
           </ul>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

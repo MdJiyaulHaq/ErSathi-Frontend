@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bookmark, ChevronRight, Loader2, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
 import { api, BookmarkedItem, Paginated } from "@/lib/api";
@@ -76,7 +77,7 @@ function Bookmarks() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       <h1 className="mb-6 flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
         <Bookmark size={22} className="text-accent" />
         Bookmarks
@@ -177,7 +178,7 @@ function Bookmarks() {
           </div>
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 }
 

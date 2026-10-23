@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { Crown, Loader2, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
+import { SegmentedControl } from "@/components/segmented-control";
 import { api, LeaderboardRow, Paginated } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { initialsOf } from "@/lib/initials";
@@ -31,7 +33,9 @@ const MEDAL_EMOJI = ["🥇", "🥈", "🥉"] as const;
 
 function Leaderboard() {
   const user = useAuth();
-  const [period, setPeriod] = useState<string>("weekly");
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]["key"]>(
+    "weekly"
+  );
   const [data, setData] = useState<{
     period: string;
     rows: LeaderboardRow[];
@@ -96,7 +100,7 @@ function Leaderboard() {
   const rest = rows ? rows.slice(3) : [];
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
           <Trophy size={22} className="text-gold" />
@@ -105,22 +109,12 @@ function Leaderboard() {
       </div>
 
       {/* Period segmented control — macOS style */}
-      <div className="mb-5 inline-flex rounded-xl bg-surface-raised p-1">
-        {PERIODS.map((p) => (
-          <button
-            key={p.key}
-            onClick={() => setPeriod(p.key)}
-            className={cn(
-              "rounded-lg px-4 py-2 text-[14px] font-medium transition-all",
-              period === p.key
-                ? "bg-surface text-ink shadow-card"
-                : "text-ink-secondary hover:text-ink"
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        className="mb-5"
+        options={PERIODS}
+        value={period}
+        onChange={setPeriod}
+      />
 
       <section className="rounded-2xl border border-line bg-surface shadow-card">
         {rows === null ? (
@@ -252,7 +246,7 @@ function Leaderboard() {
           </div>
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 }
 

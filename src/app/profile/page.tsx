@@ -12,6 +12,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
@@ -124,7 +125,7 @@ function Profile() {
     [user?.first_name, user?.last_name].filter(Boolean).join(" ");
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       {/* Identity card */}
       <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
         {profile?.avatar ? (
@@ -286,7 +287,7 @@ function Profile() {
         onConfirm={signOut}
         onCancel={() => setConfirmOut(false)}
       />
-    </div>
+    </PageContainer>
   );
 }
 

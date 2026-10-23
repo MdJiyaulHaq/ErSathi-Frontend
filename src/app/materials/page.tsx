@@ -13,7 +13,9 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
+import { PageContainer } from "@/components/page-container";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { SegmentedControl } from "@/components/segmented-control";
 import {
   Chapter,
   getMyProfile,
@@ -178,7 +180,7 @@ function Materials() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       <div className="mb-5 flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
           <Library size={22} className="text-accent" />
@@ -199,27 +201,17 @@ function Materials() {
         </div>
       </div>
 
-      {/* Type filter — segmented control */}
-      <div className="mb-4 inline-flex rounded-xl bg-surface-raised p-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => {
-              if (f.key === type) return;
-              setLoading(true);
-              setType(f.key);
-            }}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
-              type === f.key
-                ? "bg-accent-soft text-accent shadow-sm"
-                : "text-ink-tertiary hover:text-ink"
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {/* Type filter */}
+      <SegmentedControl
+        className="mb-4"
+        options={FILTERS}
+        value={type}
+        onChange={(k) => {
+          if (k === type) return;
+          setLoading(true);
+          setType(k);
+        }}
+      />
 
       {/* Curriculum drill-down — subject chips → chapter chips. */}
       {subjects.length > 0 && (
@@ -374,7 +366,7 @@ function Materials() {
           </button>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

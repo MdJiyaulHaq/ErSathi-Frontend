@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate } from "@/components/auth-gate";
 import {
   answerExamAttempt,
@@ -211,7 +212,7 @@ function AttemptRunner() {
 
   if (error && !attempt) {
     return (
-      <div className="mx-auto max-w-2xl py-16 text-center">
+      <PageContainer className="py-16 text-center">
         <p className="text-[15px] font-medium">{error}</p>
         <Link
           href={`/exams/${examId}`}
@@ -219,7 +220,7 @@ function AttemptRunner() {
         >
           Back to exam
         </Link>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -235,7 +236,7 @@ function AttemptRunner() {
   const locked = !inProgress || (tutor && current?.is_correct !== null);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <PageContainer>
       {/* Header: title · timer · submit */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -384,7 +385,7 @@ function AttemptRunner() {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

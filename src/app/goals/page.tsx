@@ -8,6 +8,7 @@ import {
   Target,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate } from "@/components/auth-gate";
 import {
   api,
@@ -90,7 +91,7 @@ function Goals() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5">
+    <PageContainer className="flex flex-col gap-5">
       <h1 className="flex items-center gap-2.5 text-[24px] font-semibold tracking-tight">
         <Target size={22} className="text-accent" />
         Goals
@@ -204,7 +205,7 @@ function Goals() {
           })}
         </ul>
       </section>
-    </div>
+    </PageContainer>
   );
 }
 

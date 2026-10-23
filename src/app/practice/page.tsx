@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate } from "@/components/auth-gate";
 import {
   api,
@@ -238,7 +239,7 @@ function Practice() {
 
   if (stage === "picker") {
     return (
-      <div className="mx-auto max-w-2xl">
+      <PageContainer>
         <h1 className="text-[24px] font-semibold tracking-tight">Practice</h1>
         <p className="mt-1 text-[14px] text-ink-secondary">
           {profile
@@ -287,7 +288,7 @@ function Practice() {
             </p>
           </button>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -295,7 +296,7 @@ function Practice() {
 
   if (stage === "subjects") {
     return (
-      <div className="mx-auto max-w-2xl">
+      <PageContainer>
         <button
           onClick={backToPicker}
           className="flex items-center gap-1 text-[13px] font-medium text-ink-secondary hover:text-ink"
@@ -331,7 +332,7 @@ function Practice() {
             ))}
           </div>
         )}
-      </div>
+      </PageContainer>
     );
   }
 
@@ -339,7 +340,7 @@ function Practice() {
 
   if (stage === "chapters") {
     return (
-      <div className="mx-auto max-w-2xl">
+      <PageContainer>
         <button
           onClick={() => loadSubjects("chapter")}
           className="flex items-center gap-1 text-[13px] font-medium text-ink-secondary hover:text-ink"
@@ -381,7 +382,7 @@ function Practice() {
             ))}
           </div>
         )}
-      </div>
+      </PageContainer>
     );
   }
 
@@ -418,7 +419,7 @@ function Practice() {
           ? Math.round((score.correct / score.answered) * 100)
           : 0;
     return (
-      <div className="mx-auto max-w-lg">
+      <PageContainer size="narrow">
         <section className="rounded-3xl border border-line bg-surface p-8 text-center shadow-card">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-soft">
             <CheckCircle2 size={30} className="text-mint" />
@@ -523,14 +524,14 @@ function Practice() {
             </div>
           </section>
         )}
-      </div>
+      </PageContainer>
     );
   }
 
   /* ---- question card ---- */
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <PageContainer>
       {/* Session header */}
       <div className="mb-4 flex items-center justify-between text-[13px] font-medium text-ink-secondary">
         <span className="truncate">
@@ -654,7 +655,7 @@ function Practice() {
           )}
         </div>
       </section>
-    </div>
+    </PageContainer>
   );
 }
 

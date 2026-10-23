@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
@@ -616,7 +617,7 @@ function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <PageContainer size="wide">
       <h1 className="text-[24px] font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 text-[14px] text-ink-secondary">
         Account, study stream, and practice preferences
@@ -1147,7 +1148,7 @@ function Settings() {
           />
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
