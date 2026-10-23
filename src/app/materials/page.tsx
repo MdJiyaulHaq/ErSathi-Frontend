@@ -212,7 +212,7 @@ function Materials() {
             className={cn(
               "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
               type === f.key
-                ? "bg-surface text-ink shadow-sm"
+                ? "bg-accent-soft text-accent shadow-sm"
                 : "text-ink-tertiary hover:text-ink"
             )}
           >
