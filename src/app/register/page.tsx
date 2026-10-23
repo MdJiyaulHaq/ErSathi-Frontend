@@ -23,6 +23,7 @@ import {
   register,
 } from "@/lib/api";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Select } from "@/components/select";
 
 function Field({
   label,
@@ -272,25 +273,16 @@ export default function RegisterPage() {
             {fieldId !== null && (
               <label className="mt-4 block text-[13px] font-medium text-ink-secondary">
                 Program
-                <select
-                  value={programId ?? ""}
-                  onChange={(e) =>
-                    setProgramId(
-                      e.target.value ? Number(e.target.value) : null
-                    )
-                  }
-                  required
-                  className="mt-1.5 h-11 w-full rounded-xl border border-line bg-background px-3 text-[15px] text-ink outline-none transition-colors focus:border-accent"
-                >
-                  <option value="" disabled>
-                    Select your program
-                  </option>
-                  {programs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  containerClassName="mt-1.5"
+                  options={programs.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                  }))}
+                  value={programId}
+                  onChange={setProgramId}
+                  placeholder="Select your program"
+                />
               </label>
             )}
 

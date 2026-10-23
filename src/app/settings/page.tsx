@@ -9,7 +9,6 @@ import {
   Camera,
   CheckCheck,
   CheckCircle2,
-  ChevronDown,
   GraduationCap,
   Info,
   Loader2,
@@ -24,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
+import { Select, SelectOption } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
@@ -180,8 +180,14 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
-/** Custom dropdown — native select can't cap visible rows, and its
- *  caret overflows small padding. Scrolls, ~10 rows visible. */
+const COUNTRY_OPTIONS: SelectOption<string>[] = COUNTRY_CODES.map((c) => ({
+  value: c.iso,
+  label: `${c.iso} ${c.dial}`,
+  searchText: `${c.iso} ${c.dial}`,
+}));
+
+/** Compact country calling-code picker over the shared Select —
+ *  search appears automatically (30+ options). */
 function CountrySelect({
   value,
   onChange,
@@ -189,65 +195,16 @@ function CountrySelect({
   value: string;
   onChange: (iso: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-
-  const current =
-    COUNTRY_CODES.find((c) => c.iso === value) ?? COUNTRY_CODES[0];
-
   return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Country calling code"
-        aria-expanded={open}
-        className="flex h-11 w-28 items-center justify-between gap-1.5 rounded-xl border border-line bg-background pl-3 pr-2 text-[14px] text-ink outline-none transition-colors focus:border-accent"
-      >
-        <span className="truncate">
-          {current.iso} {current.dial}
-        </span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 shrink-0 text-ink-tertiary transition-transform",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-      {open && (
-        <ul className="absolute z-40 mt-1 max-h-[360px] w-44 overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-raised">
-          {COUNTRY_CODES.map((c) => (
-            <li key={c.iso}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(c.iso);
-                  setOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center px-3 py-2 text-left text-[14px] transition-colors",
-                  c.iso === value
-                    ? "text-accent"
-                    : "text-ink hover:bg-accent-soft"
-                )}
-              >
-                {c.iso} {c.dial}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Select
+      containerClassName="shrink-0"
+      className="w-28 pl-3 pr-2 text-[14px]"
+      menuClassName="w-44"
+      ariaLabel="Country calling code"
+      options={COUNTRY_OPTIONS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -867,23 +824,15 @@ function Settings() {
             {fieldId !== null && (
               <div className="mt-3">
                 <FieldRow label="Program">
-                  <select
-                    value={programId ?? ""}
-                    onChange={(e) =>
-                      setProgramId(e.target.value ? Number(e.target.value) : null)
-                    }
-                    required
-                    className={INPUT}
-                  >
-                    <option value="" disabled>
-                      Select your program
-                    </option>
-                    {programs.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    options={programs.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                    }))}
+                    value={programId}
+                    onChange={setProgramId}
+                    placeholder="Select your program"
+                  />
                 </FieldRow>
               </div>
             )}
