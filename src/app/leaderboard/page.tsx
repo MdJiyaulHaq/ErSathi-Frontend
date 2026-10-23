@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Crown, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
@@ -118,7 +118,15 @@ function Leaderboard() {
 
       <section className={CARD}>
         {rows === null ? (
-          <Loading />
+          <div className="divide-y divide-line">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-5 py-3.5">
+                <Skeleton className="h-9 w-9 rounded-full" />
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="ml-auto h-4 w-12" />
+              </div>
+            ))}
+          </div>
         ) : rows.length === 0 ? (
           <p className="px-5 py-10 text-center text-[14px] text-ink-secondary">
             No scores in this period yet — be the first.

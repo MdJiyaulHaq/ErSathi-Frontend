@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { AuthGate } from "@/components/auth-gate";
 import {
   answerExamAttempt,
@@ -228,7 +228,18 @@ function AttemptRunner() {
 
   if (!attempt || !exam) {
     return (
-      <Loading size={22} />
+      <PageContainer>
+        <div className={cn(CARD_RAISED, "p-6")}>
+          <Skeleton className="h-3 w-1/4" />
+          <Skeleton className="mt-3 h-5 w-full" />
+          <Skeleton className="mt-2 h-5 w-2/3" />
+          <div className="mt-6 space-y-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
+        </div>
+      </PageContainer>
     );
   }
 

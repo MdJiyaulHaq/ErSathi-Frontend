@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { AuthGate } from "@/components/auth-gate";
 import {
@@ -311,7 +311,11 @@ function Practice() {
           {pickMode === "subject" ? "Pick a subject" : "Pick a subject first"}
         </h1>
         {subjects === null ? (
-          <Loading className="mt-16 py-0" />
+          <div className="mt-6 grid gap-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
         ) : subjects.length === 0 ? (
           <p className="mt-8 text-[14px] text-ink-secondary">
             No subjects linked to your program yet.
@@ -353,7 +357,11 @@ function Practice() {
           Pick a chapter
         </h1>
         {chapters === null ? (
-          <Loading className="mt-16 py-0" />
+          <div className="mt-6 grid gap-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
         ) : chapters.length === 0 ? (
           <p className="mt-8 text-[14px] text-ink-secondary">
             No chapters in this subject yet.
@@ -389,7 +397,18 @@ function Practice() {
 
   if (questions === null) {
     return (
-      <Loading full />
+      <PageContainer>
+        <div className={cn(CARD, "p-6")}>
+          <Skeleton className="h-3 w-1/4" />
+          <Skeleton className="mt-3 h-5 w-full" />
+          <Skeleton className="mt-2 h-5 w-2/3" />
+          <div className="mt-6 space-y-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
+        </div>
+      </PageContainer>
     );
   }
 
@@ -662,7 +681,16 @@ export default function PracticePage() {
       <AppShell>
         <Suspense
           fallback={
-            <Loading full />
+            <PageContainer>
+              <div className={cn(CARD, "p-6")}>
+                <Skeleton className="h-5 w-1/3" />
+                <div className="mt-5 grid gap-2">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-14 rounded-xl" />
+                  ))}
+                </div>
+              </div>
+            </PageContainer>
           }
         >
           <Practice />

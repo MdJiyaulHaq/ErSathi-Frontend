@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { AuthGate } from "@/components/auth-gate";
 import {
@@ -87,7 +87,14 @@ function Goals() {
 
   if (loading) {
     return (
-      <Loading full />
+      <PageContainer className="flex flex-col gap-5">
+        {[120, 160, 200].map((h) => (
+          <div key={h} className={cn(CARD, "p-6")}>
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="mt-4" style={{ height: h - 56 }} />
+          </div>
+        ))}
+      </PageContainer>
     );
   }
 

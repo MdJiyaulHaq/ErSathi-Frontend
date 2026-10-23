@@ -15,7 +15,7 @@ import { AuthGate } from "@/components/auth-gate";
 import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { SegmentedControl } from "@/components/segmented-control";
 import {
@@ -255,7 +255,15 @@ function Materials() {
           Couldn&apos;t load materials — check your connection and retry.
         </p>
       ) : loading || data === null ? (
-        <Loading size={22} />
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <li key={i} className={cn(CARD_RAISED, "flex flex-col p-4")}>
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="mt-2.5 h-4 w-3/4" />
+              <Skeleton className="mt-1.5 h-3 w-1/2" />
+            </li>
+          ))}
+        </ul>
       ) : data.results.length === 0 ? (
         <EmptyState
           framed

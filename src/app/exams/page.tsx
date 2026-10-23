@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { SegmentedControl } from "@/components/segmented-control";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -113,7 +113,17 @@ function Exams() {
           Couldn&apos;t load exams — check your connection and retry.
         </p>
       ) : data === null ? (
-        <Loading size={22} />
+        <ul className={cn(CARD_RAISED, "divide-y divide-line")}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <li key={i} className="flex items-center gap-4 px-5 py-4">
+              <Skeleton className="h-10 w-10 rounded-xl" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-1/4" />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : rows.length === 0 ? (
         <EmptyState
           framed

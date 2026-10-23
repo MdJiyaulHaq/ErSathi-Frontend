@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Bookmark, ChevronRight, Loader2, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { AuthGate } from "@/components/auth-gate";
 import { LoadMoreButton } from "@/components/load-more";
@@ -85,7 +85,17 @@ function Bookmarks() {
 
       <section className={CARD}>
         {items === null ? (
-          <Loading />
+          <div className="divide-y divide-line">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-5 py-3.5">
+                <Skeleton className="h-9 w-9 rounded-lg" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <Bookmark size={28} className="text-ink-tertiary" />

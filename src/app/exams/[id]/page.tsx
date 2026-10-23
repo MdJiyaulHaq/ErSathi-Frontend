@@ -20,7 +20,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import {
   ApiError,
   Exam,
@@ -106,7 +106,17 @@ function ExamDetail() {
 
   if (!exam) {
     return (
-      <Loading size={22} />
+      <PageContainer>
+        <div className={cn(CARD_RAISED, "p-6")}>
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="mt-3 h-6 w-1/2" />
+          <Skeleton className="mt-2 h-4 w-2/3" />
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
+          </div>
+        </div>
+      </PageContainer>
     );
   }
 

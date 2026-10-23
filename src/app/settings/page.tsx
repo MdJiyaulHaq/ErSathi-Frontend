@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
-import { Loading } from "@/components/loading";
+import { Skeleton } from "@/components/skeleton";
 import { Select, SelectOption } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
@@ -566,7 +566,14 @@ function Settings() {
 
   if (!loaded) {
     return (
-      <Loading full />
+      <PageContainer size="wide">
+        {[180, 140, 120].map((h) => (
+          <div key={h} className={cn(CARD, "mb-4 p-5")}>
+            <Skeleton className="h-4 w-1/4" />
+            <Skeleton className="mt-4" style={{ height: h - 48 }} />
+          </div>
+        ))}
+      </PageContainer>
     );
   }
 
