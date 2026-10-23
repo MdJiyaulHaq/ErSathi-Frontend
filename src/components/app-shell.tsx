@@ -8,6 +8,8 @@ import {
   BookOpen,
   GraduationCap,
   Home,
+  Library,
+  MoreHorizontal,
   Settings,
   Target,
   Trophy,
@@ -21,20 +23,35 @@ import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const NAV = [
+// Mobile bottom bar — cap at 5 primary destinations for legibility;
+// everything else sits in the "More" sheet. The sidebar gets the
+// full list.
+const PRIMARY_NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/practice", label: "Practice", icon: BookOpen },
   { href: "/exams", label: "Exams", icon: GraduationCap },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/goals", label: "Goals", icon: Target },
   { href: "/profile", label: "Profile", icon: User },
+] as const;
+
+const SECONDARY_NAV = [
+  { href: "/materials", label: "Materials", icon: Library },
+  { href: "/goals", label: "Goals", icon: Target },
+  { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
+// Explicit list — do NOT build this from PRIMARY_NAV slices: Profile
+// is reachable via the topbar avatar and must not appear here, and
+// Settings is pinned below the divider (see render).
 const SIDEBAR_NAV = [
-  ...NAV.slice(0, 4),
+  { href: "/", label: "Home", icon: Home },
+  { href: "/practice", label: "Practice", icon: BookOpen },
+  { href: "/exams", label: "Exams", icon: GraduationCap },
+  { href: "/materials", label: "Materials", icon: Library },
+  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { href: "/goals", label: "Goals", icon: Target },
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  // Settings is pinned below the divider (see render) — not in the list.
 ] as const;
 
 function NavItem({
@@ -83,6 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Topbar avatar photo — initials stay as the fallback. Names live
   // on StudentProfile (User.first_name is empty for most accounts).
   const [myProfile, setMyProfile] = useState<StudentProfile | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
     getMyProfile()
       .then(setMyProfile)
@@ -170,9 +188,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Mobile bottom tab bar */}
+        {/* Mobile bottom tab bar — primary destinations + "More". */}
         <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur-xl md:hidden">
-          {NAV.map((item) => (
+          {PRIMARY_NAV.map((item) => (
             <NavItem
               key={item.href}
               {...item}
@@ -180,7 +198,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               compact
             />
           ))}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition-colors",
+              SECONDARY_NAV.some((i) => isActive(i.href)) || moreOpen
+                ? "bg-accent-soft text-accent"
+                : "text-ink-secondary hover:bg-surface-raised hover:text-ink"
+            )}
+          >
+            <MoreHorizontal
+              size={22}
+              className={cn(
+                SECONDARY_NAV.some((i) => isActive(i.href)) || moreOpen
+                  ? "text-accent"
+                  : "text-ink-tertiary"
+              )}
+            />
+            More
+          </button>
         </nav>
+
+        {/* "More" sheet — secondary destinations, mobile only. */}
+        {moreOpen && (
+          <>
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMoreOpen(false)}
+              className="fixed inset-0 z-20 cursor-default md:hidden"
+            />
+            <div
+              onClick={() => setMoreOpen(false)}
+              className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] right-3 z-30 w-48 rounded-2xl border border-line bg-surface-raised p-1.5 shadow-card md:hidden"
+            >
+              {SECONDARY_NAV.map((item) => (
+                <NavItem
+                  key={item.href}
+                  {...item}
+                  active={isActive(item.href)}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
