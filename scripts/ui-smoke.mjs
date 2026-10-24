@@ -39,6 +39,27 @@ const check = (ok, label) => {
 const shot = (p, name) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 4000 }).catch(() => {});
 
+// ---------- 0. Fixture: clean slate for ui_student ----------
+// A previous run leaves ui_student a verified CM and ui_reg_new
+// registered — the checks assume neither. Reset roles + drop the
+// register-run user so the script is idempotent.
+console.log("== fixture: clean slate ==");
+shell(
+  `from core.models import User, RoleApplication, StudentProfile; ` +
+    `from taxonomy.models import Program; ` +
+    `User.objects.filter(username='ui_reg_new').delete(); ` +
+    `u=User.objects.get(username='ui_student'); ` +
+    `RoleApplication.objects.filter(user=u).delete(); ` +
+    `u.groups.clear(); u.is_staff=False; u.save(); ` +
+    `p,_=StudentProfile.objects.get_or_create(` +
+    `user=u, defaults={'program':Program.objects.get(code='COMP')}); ` +
+    `p.first_name=p.first_name or 'UI'; ` +
+    `p.last_name=p.last_name or 'Student'; ` +
+    `p.university=p.university or 'IOE'; ` +
+    `p.phone=p.phone or '+9779841000001'; ` +
+    `p.save()`
+);
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(20000);
@@ -71,17 +92,17 @@ await shot(page, "1-student.png");
 
 // ---------- 3. Instant apply ----------
 await applyBtn.click();
-await page.waitForTimeout(1500);
-check(
-  await section
-    .getByText("Contributor · pending verification")
-    .isVisible(),
-  "chip flips to pending contributor"
-);
-check(
-  await section.getByText(/0\/10 contributions today/).isVisible(),
-  "usage meter shows 0/10"
-);
+// Apply POST + status refetch is async — wait for the flip, don't race it.
+await section
+  .getByText("Contributor · pending verification")
+  .waitFor({ state: "visible" })
+  .then(() => check(true, "chip flips to pending contributor"))
+  .catch(() => check(false, "chip flips to pending contributor"));
+await section
+  .getByText(/0\/10 contributions today/)
+  .waitFor({ state: "visible" })
+  .then(() => check(true, "usage meter shows 0/10"))
+  .catch(() => check(false, "usage meter shows 0/10"));
 await shot(page, "2-applied.png");
 
 // ---------- 4. Reject → reason box + reapply ----------
@@ -103,13 +124,11 @@ check(
 );
 await shot(page, "3-rejected.png");
 await section.getByRole("button", { name: "Apply again" }).click();
-await page.waitForTimeout(1500);
-check(
-  await section
-    .getByText("Contributor · pending verification")
-    .isVisible(),
-  "reapply works → pending again"
-);
+await section
+  .getByText("Contributor · pending verification")
+  .waitFor({ state: "visible" })
+  .then(() => check(true, "reapply works → pending again"))
+  .catch(() => check(false, "reapply works → pending again"));
 
 // ---------- 5. Verify → cap 20 + CM form ----------
 console.log("== verify + CM form ==");
@@ -347,18 +366,27 @@ check(
     .isDisabled(),
   "'Start learning' disabled until program picked"
 );
-await rp.getByRole("button", { name: "Skip for now" }).click();
+// Onboarding is mandatory — no skip. Pick a program, then start.
+await rp.locator('button[aria-haspopup="listbox"]').click();
+await rp.locator('[role="option"] button').first().click();
+await rp.getByRole("button", { name: "Start learning" }).click();
 await rp.waitForURL(`${FE}/`, { timeout: 20000 });
-check(rp.url() === `${FE}/`, "skip onboarding → home");
+check(rp.url() === `${FE}/`, "complete onboarding → home");
 await regCtx.close();
 
 // ---------- 10. Admin reject-with-reason page ----------
 console.log("== admin reject ==");
 shell(
-  `from core.models import User, RoleApplication; ` +
+  `from core.models import User, RoleApplication, StudentProfile; ` +
+    `from taxonomy.models import Program; ` +
     `u,_=User.objects.get_or_create(username='ui_rejectme',` +
     `defaults={'email':'uj@r.dev','is_active':True}); ` +
     `u.role_applications.all().delete(); u.groups.clear(); ` +
+    `p,_=StudentProfile.objects.get_or_create(` +
+    `user=u, defaults={'program':Program.objects.get(code='COMP')}); ` +
+    `p.first_name=p.first_name or 'UI'; p.last_name=p.last_name or 'R'; ` +
+    `p.university=p.university or 'IOE'; ` +
+    `p.phone=p.phone or '+9779841000002'; p.save(); ` +
     `RoleApplication.apply(u,'contributor')`
 );
 // reuse the admin session from section 7 (same context = session cookie)
@@ -409,14 +437,19 @@ check(
 // ---------- 11. Contributor cap via admin add-question form ----------
 console.log("== admin form cap ==");
 shell(
-  `from core.models import User, RoleApplication; ` +
+  `from core.models import User, RoleApplication, StudentProfile; ` +
     `from questions.models import Question; ` +
-    `from taxonomy.models import Chapter; ` +
+    `from taxonomy.models import Chapter, Program; ` +
     `u,_=User.objects.get_or_create(username='ui_capped',` +
     `defaults={'email':'uc@c.dev','is_active':True}); ` +
     `u.set_password('Test1234!'); u.save(); ` +
     `u.role_applications.all().delete(); u.groups.clear(); ` +
     `Question.objects.filter(created_by=u).delete(); ` +
+    `p,_=StudentProfile.objects.get_or_create(` +
+    `user=u, defaults={'program':Program.objects.get(code='COMP')}); ` +
+    `p.first_name=p.first_name or 'UI'; p.last_name=p.last_name or 'C'; ` +
+    `p.university=p.university or 'IOE'; ` +
+    `p.phone=p.phone or '+9779841000003'; p.save(); ` +
     `RoleApplication.apply(u,'contributor'); ` +
     `ch=Chapter.objects.first(); ` +
     `[Question.objects.create(created_by=u,chapter=ch,` +

@@ -9,10 +9,12 @@ import {
   Loader2,
   LogOut,
   Target,
+  UserCog,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { ContributorCard } from "@/components/contributor-card";
+import { ProfileForm } from "@/components/profile-form";
 import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -158,6 +160,21 @@ function Profile() {
                 .join(" · ")}
             </p>
           )}
+        </div>
+      </section>
+
+      {/* Identity fields — the same form settings renders; required
+          by the contributor gate, so it lives here too. */}
+      <section className={cn(CARD, "mt-4 p-6")}>
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+          <UserCog size={18} className="text-accent" />
+          Edit profile
+        </h2>
+        <p className="mt-1 text-[13px] text-ink-secondary">
+          Name, university, and phone — contributors need these filled.
+        </p>
+        <div className="mt-4">
+          <ProfileForm profile={profile} onSaved={setProfile} />
         </div>
       </section>
 

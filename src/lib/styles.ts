@@ -19,3 +19,17 @@ export const CARD =
 
 /** Card surface — raised tone (no border, surface-raised fill). */
 export const CARD_RAISED = "rounded-2xl bg-surface-raised shadow-card";
+
+/** Compact CTA pill — shared shape, tone comes from the variants below.
+ *  Use for action links/buttons next to copy, e.g. contributor card. */
+export const BUTTON =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 " +
+  "rounded-xl px-4 text-[14px] font-semibold transition-colors";
+
+/** Primary accent fill — the one action we want the eye on. */
+export const BUTTON_PRIMARY =
+  BUTTON + " bg-accent text-accent-text hover:bg-accent-hover";
+
+/** Quieter outline — secondary action next to a primary one. */
+export const BUTTON_OUTLINE =
+  BUTTON + " border border-line bg-background text-ink hover:border-accent/50";
