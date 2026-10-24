@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GraduationCap, Loader2 } from "lucide-react";
-import { getAccessToken, getCurrentUser } from "@/lib/api";
+import { getAccessToken, getCurrentUser, logout } from "@/lib/api";
 import { ProgramPicker } from "@/components/program-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -47,13 +47,24 @@ export default function OnboardingPage() {
             <GraduationCap size={28} className="text-accent-text" />
           </span>
           <h1 className="mt-4 text-[24px] font-semibold tracking-tight">
-            What are you preparing for?
+            One more thing
           </h1>
-          <p className="mt-1 text-[14px] text-ink-secondary">
-            We&apos;ll show you chapters and subjects for your field
+          <p className="mt-1 text-center text-[14px] text-ink-secondary">
+            Your field and program shape every question you&apos;ll see —
+            pick them to unlock the app.
           </p>
         </div>
         <ProgramPicker onDone={() => router.replace("/")} />
+        <button
+          type="button"
+          onClick={() => {
+            logout();
+            router.replace("/login");
+          }}
+          className="mt-4 w-full text-center text-[13px] font-medium text-ink-tertiary hover:text-ink-secondary"
+        >
+          Not now — sign out
+        </button>
       </div>
     </div>
   );
