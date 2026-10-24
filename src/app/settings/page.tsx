@@ -1081,7 +1081,7 @@ function Settings() {
                         className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
                       >
                         <PenSquare size={16} />
-                        Start Contributing
+                        Contribute
                       </a>
                     )}
 
