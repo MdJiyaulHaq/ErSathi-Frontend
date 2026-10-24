@@ -26,7 +26,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
     getCurrentUser()
-      .then(setUser)
+      .then((u) => {
+        if (u.needs_onboarding) {
+          // Incomplete account — must pick a field/program first.
+          router.replace("/onboarding");
+          return;
+        }
+        setUser(u);
+      })
       .catch(() => router.replace("/login"));
   }, [router]);
 

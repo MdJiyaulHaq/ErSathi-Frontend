@@ -162,6 +162,8 @@ export interface CurrentUser {
   email: string;
   first_name: string;
   last_name: string;
+  /** True when the account has no StudentProfile — must pick a program. */
+  needs_onboarding: boolean;
 }
 
 export function getCurrentUser(): Promise<CurrentUser> {
@@ -252,13 +254,22 @@ export interface QuestionAttempt {
 export interface BookmarkedItem {
   id: string; // UUID — external-facing tables use uuid PKs
   user: string;
-  content_type: number;
-  object_id: number;
-  target_model: string;
+  /** Concrete target FKs — exactly one is set. */
+  question: number | null;
+  study_material: number | null;
+  target_model: string; // "question" | "studymaterial"
   target_label: string;
   /** "Subject · Chapter N" when applicable; null otherwise. */
   target_context: string | null;
   created_at: string;
+}
+
+/** Friendly model name -> the concrete FK/query param it maps to. */
+function bookmarkField(model: string): string | null {
+  if (model === "question") return "question";
+  if (model === "studymaterial" || model === "study_material")
+    return "study_material";
+  return null;
 }
 
 /** Bookmark state for one target — null when not bookmarked. */
@@ -266,8 +277,10 @@ export async function getBookmark(
   model: string,
   objectId: number
 ): Promise<BookmarkedItem | null> {
+  const field = bookmarkField(model);
+  if (!field) return null;
   const p = await api.get<Paginated<BookmarkedItem>>(
-    `/bookmarks/?model=${encodeURIComponent(model)}&object_id=${objectId}`
+    `/bookmarks/?${field}=${objectId}`
   );
   return p.results[0] ?? null;
 }
@@ -276,10 +289,9 @@ export async function createBookmark(
   model: string,
   objectId: number
 ): Promise<BookmarkedItem> {
-  return api.post<BookmarkedItem>("/bookmarks/", {
-    model,
-    object_id: objectId,
-  });
+  const field = bookmarkField(model);
+  if (!field) throw new Error(`Cannot bookmark model: ${model}`);
+  return api.post<BookmarkedItem>("/bookmarks/", { [field]: objectId });
 }
 
 export async function removeBookmark(id: string): Promise<void> {

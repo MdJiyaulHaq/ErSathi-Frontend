@@ -2,30 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import {
-  AtSign,
-  BookOpen,
-  GraduationCap,
-  Loader2,
-  Lock,
-  Stethoscope,
-  User,
-} from "lucide-react";
-import {
-  ApiError,
-  createStudentProfile,
-  Field as StudyField,
-  listFields,
-  listPrograms,
-  login,
-  Program,
-  register,
-} from "@/lib/api";
+import { useState } from "react";
+import { AtSign, GraduationCap, Loader2, Lock, User } from "lucide-react";
+import { ApiError, login, register } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Select } from "@/components/select";
+import { ProgramPicker } from "@/components/program-picker";
 import { IconInput } from "@/components/icon-input";
 
 export default function RegisterPage() {
@@ -37,27 +20,6 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  // Step 2 — stream selection
-  const [fields, setFields] = useState<StudyField[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [fieldId, setFieldId] = useState<number | null>(null);
-  const [programId, setProgramId] = useState<number | null>(null);
-
-  // Fields/programs need auth — fetch them only after step 1 auto-login.
-  useEffect(() => {
-    if (step !== 2) return;
-    listFields()
-      .then(setFields)
-      .catch(() => setFields([]));
-  }, [step]);
-
-  useEffect(() => {
-    if (!fieldId) return;
-    listPrograms(fieldId)
-      .then(setPrograms)
-      .catch(() => {});
-  }, [fieldId]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,27 +53,6 @@ export default function RegisterPage() {
       }
     }
     setBusy(false);
-  }
-
-  async function finish(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!programId) {
-      setError("Pick your program to continue.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await createStudentProfile({ program: programId });
-      router.replace("/");
-    } catch {
-      // Profile can be set later from the profile page — don't trap the
-      // user here if the write fails.
-      router.replace("/");
-    } finally {
-      // Reset even on success — restored pages mustn't inherit the spinner.
-      setBusy(false);
-    }
   }
 
   return (
@@ -203,85 +144,7 @@ export default function RegisterPage() {
         </form>
         )}
 
-        {step === 2 && (
-          <form
-            onSubmit={finish}
-            className={cn(CARD, "p-6")}
-          >
-            <p className="text-[13px] font-medium text-ink-secondary">
-              Field of study
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              {fields.map((f) => {
-                const Icon =
-                  f.name === "Medical"
-                    ? Stethoscope
-                    : f.name === "Engineering"
-                      ? BookOpen
-                      : GraduationCap;
-                const active = fieldId === f.id;
-                return (
-                  <button
-                    type="button"
-                    key={f.id}
-                    onClick={() => {
-                      setFieldId(f.id);
-                      setProgramId(null);
-                      setPrograms([]);
-                    }}
-                    aria-pressed={active}
-                    className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-[14px] font-medium transition-colors ${
-                      active
-                        ? "border-accent bg-accent-soft text-accent"
-                        : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                    }`}
-                  >
-                    <Icon size={22} />
-                    {f.name}
-                  </button>
-                );
-              })}
-            </div>
-
-            {fieldId !== null && (
-              <label className="mt-4 block text-[13px] font-medium text-ink-secondary">
-                Program
-                <Select
-                  containerClassName="mt-1.5"
-                  options={programs.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                  }))}
-                  value={programId}
-                  onChange={setProgramId}
-                  placeholder="Select your program"
-                />
-              </label>
-            )}
-
-            {error && (
-              <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy || !programId}
-              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy && <Loader2 size={17} className="animate-spin" />}
-              Start learning
-            </button>
-            <button
-              type="button"
-              onClick={() => router.replace("/")}
-              className="mt-3 w-full text-center text-[13px] font-medium text-ink-tertiary hover:text-ink-secondary"
-            >
-              Skip for now
-            </button>
-          </form>
-        )}
+        {step === 2 && <ProgramPicker onDone={() => router.replace("/")} />}
 
         {step === 1 && (
           <p className="mt-6 text-center text-[13px] text-ink-tertiary">

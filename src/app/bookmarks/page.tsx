@@ -25,17 +25,14 @@ function modelLabel(model: string) {
   return model.replace(/_/g, " ");
 }
 
-/** Where a bookmark leads — question/chapter deep-link into practice.
- *  Unsupported targets have no destination yet (non-clickable). */
+/** Where a bookmark leads — question deep-links into practice;
+ *  study materials link to the materials list (no detail page yet). */
 function bookmarkHref(b: BookmarkedItem): string | null {
-  switch (b.target_model) {
-    case "question":
-      return `/practice?question=${b.object_id}`;
-    case "chapter":
-      return `/practice?chapter=${b.object_id}`;
-    default:
-      return null;
-  }
+  if (b.target_model === "question" && b.question != null)
+    return `/practice?question=${b.question}`;
+  if (b.target_model === "studymaterial" && b.study_material != null)
+    return "/materials";
+  return null;
 }
 
 function Bookmarks() {

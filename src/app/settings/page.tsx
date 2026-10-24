@@ -1018,7 +1018,7 @@ function Settings() {
         >
           {!contrib ? (
             <p className="text-[13px] text-ink-secondary">
-              Couldn't load contributor status.
+              Couldn&apos;t load contributor status.
             </p>
           ) : (
             <div className="grid gap-4">
