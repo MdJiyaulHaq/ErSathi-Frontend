@@ -67,7 +67,7 @@ export function ContributorCard() {
           rel="noreferrer"
           className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 text-[14px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
         >
-          Contribute
+          Start Contributing
           <ArrowRight size={15} />
         </a>
       ) : pending ? null : (
