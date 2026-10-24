@@ -358,6 +358,8 @@ export interface StudentProfilePatch {
   last_name?: string;
   university?: string;
   phone?: string;
+  bio?: string;
+  date_of_birth?: string | null;
   show_feedback_immediately?: boolean;
   practice_question_count?: number;
 }
@@ -398,8 +400,22 @@ export interface StudentProfile {
   last_name: string;
   university: string;
   phone: string;
+  bio: string;
+  /** YYYY-MM-DD, or null when unset */
+  date_of_birth: string | null;
   /** Full URL when a photo is stored, else null */
   avatar: string | null;
+}
+
+/** Client-side mirror of the backend's REQUIRED_PROFILE_FIELDS —
+ *  drives whether the profile editor renders folded or flat. */
+export function isProfileComplete(p: StudentProfile | null): boolean {
+  return Boolean(
+    p?.first_name.trim() &&
+      p.last_name.trim() &&
+      p.university.trim() &&
+      p.phone.trim()
+  );
 }
 
 export interface Subject {

@@ -40,6 +40,7 @@ import {
   Field as StudyField,
   getContributorStatus,
   getMyProfile,
+  isProfileComplete,
   listFields,
   listPrograms,
   logout,
@@ -52,10 +53,21 @@ import {
   uploadAvatar,
 } from "@/lib/api";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FieldRow, Note } from "@/components/form-bits";
+import {
+  CollapsibleEditor,
+  FieldRow,
+  FormActions,
+  Note,
+  SummaryList,
+} from "@/components/form-bits";
 import { ProfileForm } from "@/components/profile-form";
 import { cn } from "@/lib/cn";
-import { BUTTON_PRIMARY, CARD, INPUT } from "@/lib/styles";
+import {
+  BUTTON_OUTLINE,
+  BUTTON_PRIMARY,
+  CARD,
+  INPUT,
+} from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 import {
   FontSizePref,
@@ -162,6 +174,10 @@ function Settings() {
   const [activeSection, setActiveSection] = useState("profile");
   const [unread, setUnread] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Collapsible editors — folded by default; save folds back.
+  const [pwEditing, setPwEditing] = useState(false);
+  const [streamEditing, setStreamEditing] = useState(false);
+  const [prefsEditing, setPrefsEditing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
   // lands above the 40% probe, so the spy would revert the highlight.
@@ -348,6 +364,7 @@ function Settings() {
         setProfile(await getMyProfile());
       }
       setNote({ key: "stream", ok: true, text: "Study stream updated." });
+      setStreamEditing(false);
     } catch {
       setNote({ key: "stream", ok: false, text: "Could not update stream." });
     }
@@ -430,6 +447,7 @@ function Settings() {
       });
       setProfile(updated);
       setNote({ key: "prefs", ok: true, text: "Preference saved." });
+      setPrefsEditing(false);
     } catch {
       setNote({ key: "prefs", ok: false, text: "Could not save preference." });
     }
@@ -475,6 +493,7 @@ function Settings() {
       setNewPw("");
       setConfirmPw("");
       setNote({ key: "pw", ok: true, text: "Password updated." });
+      setPwEditing(false);
     } catch {
       setNote({
         key: "pw",
@@ -484,6 +503,35 @@ function Settings() {
     }
     setBusy(null);
   }
+
+  /** Collapse + discard — each cancel restores saved state. */
+  function cancelPw() {
+    setCurrentPw("");
+    setNewPw("");
+    setConfirmPw("");
+    setNote(null);
+    setPwEditing(false);
+  }
+
+  function cancelStream() {
+    // fieldId=null re-derives the saved field via the lazy effect.
+    setFieldId(null);
+    setProgramId(profile?.program ?? null);
+    setNote(null);
+    setStreamEditing(false);
+  }
+
+  function cancelPrefs() {
+    setInstant(profile?.show_feedback_immediately ?? true);
+    setSessionLen(profile?.practice_question_count ?? 10);
+    setNote(null);
+    setPrefsEditing(false);
+  }
+
+  // Gate-required fields filled -> the profile editor can fold to a
+  // summary; incomplete stays open so the #profile CTA lands on a
+  // working form. Mirrors the backend's REQUIRED_PROFILE_FIELDS.
+  const profileComplete = isProfileComplete(profile);
 
   if (!loaded) {
     return (
@@ -588,7 +636,11 @@ function Settings() {
           {note?.key === "profile" && (
             <Note ok={note.ok} text={note.text} />
           )}
-          <ProfileForm profile={profile} onSaved={setProfile} />
+          <ProfileForm
+            profile={profile}
+            onSaved={setProfile}
+            collapsible={profileComplete}
+          />
         </Section>
 
         {/* ---- Password ---- */}
@@ -598,7 +650,21 @@ function Settings() {
           title="Password"
           hint="Change your sign-in password"
         >
-          <form onSubmit={savePassword} className="grid gap-3">
+          <CollapsibleEditor
+            editing={pwEditing}
+            onEdit={() => {
+              setNote(null);
+              setPwEditing(true);
+            }}
+            editLabel="Change Password"
+            note={note?.key === "pw" ? note : null}
+            summary={
+              <SummaryList
+                rows={[{ label: "Password", value: "••••••••" }]}
+              />
+            }
+          >
+            <form onSubmit={savePassword} className="grid gap-3">
             <FieldRow label="Current password">
               <input
                 type="password"
@@ -632,16 +698,14 @@ function Settings() {
                 />
               </FieldRow>
             </div>
-            {note?.key === "pw" && <Note ok={note.ok} text={note.text} />}
-            <button
-              type="submit"
-              disabled={busy === "pw"}
-              className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy === "pw" && <Loader2 size={16} className="animate-spin" />}
-              Update password
-            </button>
-          </form>
+            <FormActions
+              submitLabel="Update Password"
+              busy={busy === "pw"}
+              onCancel={cancelPw}
+              className="justify-self-start"
+            />
+            </form>
+          </CollapsibleEditor>
         </Section>
 
           </Group>
@@ -654,7 +718,24 @@ function Settings() {
           title="Study stream"
           hint="Subjects and chapters shown to you"
         >
-          <form onSubmit={saveStream}>
+          <CollapsibleEditor
+            editing={streamEditing}
+            onEdit={() => {
+              setNote(null);
+              setStreamEditing(true);
+            }}
+            editLabel="Change stream"
+            note={note?.key === "stream" ? note : null}
+            summary={
+              <SummaryList
+                rows={[
+                  { label: "Field", value: profile?.field_name },
+                  { label: "Program", value: profile?.program_name },
+                ]}
+              />
+            }
+          >
+            <form onSubmit={saveStream}>
             <div className="grid grid-cols-2 gap-3">
               {fields.map((f) => {
                 const Icon =
@@ -701,18 +782,15 @@ function Settings() {
                 </FieldRow>
               </div>
             )}
-            {note?.key === "stream" && <Note ok={note.ok} text={note.text} />}
-            <button
-              type="submit"
-              disabled={busy === "stream" || !programId}
-              className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy === "stream" && (
-                <Loader2 size={16} className="animate-spin" />
-              )}
-              Save stream
-            </button>
-          </form>
+            <FormActions
+              submitLabel="Update stream"
+              busy={busy === "stream"}
+              disabled={!programId}
+              onCancel={cancelStream}
+              className="mt-4"
+            />
+            </form>
+          </CollapsibleEditor>
         </Section>
 
         {/* ---- Practice ---- */}
@@ -722,7 +800,32 @@ function Settings() {
           title="Practice"
           hint="How sessions draw and grade questions"
         >
-          <form onSubmit={savePrefs}>
+          <CollapsibleEditor
+            editing={prefsEditing}
+            onEdit={() => {
+              setNote(null);
+              setPrefsEditing(true);
+            }}
+            editLabel="Edit preferences"
+            note={note?.key === "prefs" ? note : null}
+            summary={
+              <SummaryList
+                rows={[
+                  {
+                    label: "Feedback",
+                    value: instant
+                      ? "Instant feedback"
+                      : "Results at the end",
+                  },
+                  {
+                    label: "Questions per session",
+                    value: String(sessionLen),
+                  },
+                ]}
+              />
+            }
+          >
+            <form onSubmit={savePrefs}>
             <div className="grid gap-2">
               {[
                 {
@@ -790,18 +893,14 @@ function Settings() {
                 </button>
               ))}
             </div>
-            {note?.key === "prefs" && <Note ok={note.ok} text={note.text} />}
-            <button
-              type="submit"
-              disabled={busy === "prefs"}
-              className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-            >
-              {busy === "prefs" && (
-                <Loader2 size={16} className="animate-spin" />
-              )}
-              Save preference
-            </button>
-          </form>
+            <FormActions
+              submitLabel="Update preferences"
+              busy={busy === "prefs"}
+              onCancel={cancelPrefs}
+              className="mt-4"
+            />
+            </form>
+          </CollapsibleEditor>
         </Section>
 
         {/* ---- Contributor program ---- */}
@@ -871,7 +970,10 @@ function Settings() {
                         href={adminUrl("/admin/questions/question/")}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
+                        className={cn(
+                          BUTTON_PRIMARY,
+                          "h-11 gap-2 justify-self-start px-5 text-[15px]"
+                        )}
                       >
                         <PenSquare size={16} />
                         Contribute
@@ -922,18 +1024,14 @@ function Settings() {
                             right away — staff verification raises your daily
                             limit.
                           </p>
-                          <button
-                            type="submit"
-                            disabled={busy === "contrib"}
-                            className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-                          >
-                            {busy === "contrib" && (
-                              <Loader2 size={16} className="animate-spin" />
-                            )}
-                            {rejectedContributor
-                              ? "Apply again"
-                              : "Become a contributor"}
-                          </button>
+                          <FormActions
+                            submitLabel={
+                              rejectedContributor
+                                ? "Apply again"
+                                : "Become a contributor"
+                            }
+                            busy={busy === "contrib"}
+                          />
                         </form>
                       ))}
 
@@ -974,7 +1072,10 @@ function Settings() {
                           <button
                             type="submit"
                             disabled={busy === "contrib"}
-                            className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl border border-line bg-background px-5 text-[15px] font-semibold text-ink transition-colors hover:border-accent/50 disabled:opacity-60"
+                            className={cn(
+                              BUTTON_OUTLINE,
+                              "h-11 gap-2 justify-self-start px-5 text-[15px] disabled:opacity-60"
+                            )}
                           >
                             {busy === "contrib" && (
                               <Loader2

@@ -163,18 +163,24 @@ function Profile() {
         </div>
       </section>
 
-      {/* Identity fields — the same form settings renders; required
-          by the contributor gate, so it lives here too. */}
+      {/* Profile details — collapsible editor shared with settings;
+          required fields gate contributor applications, the rest is
+          optional personal info. */}
       <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
           <UserCog size={18} className="text-accent" />
-          Edit profile
+          Profile details
         </h2>
         <p className="mt-1 text-[13px] text-ink-secondary">
-          Name, university, and phone — contributors need these filled.
+          Name, university, and phone are required for contributors —
+          bio and birthday are optional.
         </p>
         <div className="mt-4">
-          <ProfileForm profile={profile} onSaved={setProfile} />
+          <ProfileForm
+            profile={profile}
+            onSaved={setProfile}
+            collapsible
+          />
         </div>
       </section>
 

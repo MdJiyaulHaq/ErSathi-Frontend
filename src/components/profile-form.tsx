@@ -1,11 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { StudentProfile, updateMyProfile } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { INPUT } from "@/lib/styles";
 import { Select, SelectOption } from "@/components/select";
-import { FieldRow, Note } from "@/components/form-bits";
+import {
+  CollapsibleEditor,
+  FieldRow,
+  FormActions,
+  Note,
+  SummaryList,
+} from "@/components/form-bits";
 
 /** Calling codes in the phone picker — Nepal first, then alphabetical.
  *  ISO codes over flag emoji (flags render as ?? on some platforms).
@@ -89,21 +95,29 @@ function CountrySelect({
   );
 }
 
-/** Editable identity fields — first/last name, university, phone.
- *  Self-contained: saves via updateMyProfile, reports back through
- *  onSaved. Used by both settings/#profile and the /profile page —
- *  one source of truth for the fields the contributor gate requires.
+/** Editable profile fields — the required identity four plus the
+ *  optional bio and date of birth. Self-contained: saves via
+ *  updateMyProfile, reports back through onSaved. One source of
+ *  truth for settings/#profile and the /profile page.
  *
- *  Split in two: ProfileForm owns save+note state; Fields remounts
- *  (via key) when saved values change, so inputs lazy-init from the
- *  profile instead of syncing in an effect. */
+ *  collapsible: /profile renders a read-only summary behind an
+ *  "Edit Profile" toggle; the submit reads "Update Profile" and a
+ *  successful save folds back to the summary. Settings passes
+ *  nothing and gets the always-open form.
+ *
+ *  Split in two: ProfileForm owns save+note+editing state; Fields
+ *  remounts (via key) when saved values change, so inputs lazy-init
+ *  from the profile instead of syncing in an effect. */
 export function ProfileForm({
   profile,
   onSaved,
+  collapsible = false,
 }: {
   profile: StudentProfile | null;
   onSaved?: (p: StudentProfile) => void;
+  collapsible?: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(
     null
@@ -115,6 +129,8 @@ export function ProfileForm({
     university: string;
     phoneLocal: string;
     countryIso: string;
+    dateOfBirth: string;
+    bio: string;
   }) {
     setSaving(true);
     setNote(null);
@@ -131,9 +147,14 @@ export function ProfileForm({
             : (COUNTRY_CODES.find((c) => c.iso === fields.countryIso)
                 ?.dial ?? "+977") + fields.phoneLocal.replace(/\D/g, "")
           : "",
+        // Blank -> null so the API clears the date; plain strings pass.
+        date_of_birth: fields.dateOfBirth || null,
+        bio: fields.bio.trim(),
       });
       onSaved?.(updated);
       setNote({ ok: true, text: "Profile saved." });
+      // Collapsible mode folds back to the summary on success.
+      if (collapsible) setEditing(false);
     } catch {
       setNote({
         ok: false,
@@ -146,35 +167,90 @@ export function ProfileForm({
   // Any change to saved values remounts the inputs with fresh
   // defaults — covers the async first load and post-save refresh.
   const fieldsKey = profile
-    ? [profile.first_name, profile.last_name, profile.university, profile.phone].join("|")
+    ? [
+        profile.first_name,
+        profile.last_name,
+        profile.university,
+        profile.phone,
+        profile.date_of_birth,
+        profile.bio,
+      ].join("|")
     : "no-profile";
 
+  // Non-collapsible (settings, incomplete profiles) — always-open
+  // form; note still lives above it.
+  if (!collapsible) {
+    return (
+      <div>
+        {note && (
+          <div className="mb-3">
+            <Note ok={note.ok} text={note.text} />
+          </div>
+        )}
+        <Fields
+          key={fieldsKey}
+          profile={profile}
+          saving={saving}
+          submitLabel="Save profile"
+          onSubmit={save}
+        />
+      </div>
+    );
+  }
+
   return (
-    <Fields
-      key={fieldsKey}
-      profile={profile}
-      saving={saving}
+    <CollapsibleEditor
+      editing={editing}
+      onEdit={() => {
+        setNote(null);
+        setEditing(true);
+      }}
+      editLabel="Edit Profile"
       note={note}
-      onSubmit={save}
-    />
+      summary={
+        <SummaryList
+          rows={[
+            { label: "First name", value: profile?.first_name },
+            { label: "Last name", value: profile?.last_name },
+            { label: "University", value: profile?.university },
+            { label: "Phone", value: profile?.phone },
+            { label: "Date of birth", value: profile?.date_of_birth },
+            { label: "Bio", value: profile?.bio, wide: true },
+          ]}
+        />
+      }
+    >
+      <Fields
+        key={fieldsKey}
+        profile={profile}
+        saving={saving}
+        submitLabel="Update Profile"
+        onCancel={() => setEditing(false)}
+        onSubmit={save}
+      />
+    </CollapsibleEditor>
   );
 }
 
 function Fields({
   profile,
   saving,
-  note,
+  submitLabel,
+  onCancel,
   onSubmit,
 }: {
   profile: StudentProfile | null;
   saving: boolean;
-  note: { ok: boolean; text: string } | null;
+  submitLabel: string;
+  onCancel?: () => void;
   onSubmit: (fields: {
     firstName: string;
     lastName: string;
     university: string;
     phoneLocal: string;
     countryIso: string;
+    dateOfBirth: string;
+    bio: string;
   }) => void;
 }) {
   // Lazy init — the outer key guarantees this mounts with the
@@ -182,6 +258,10 @@ function Fields({
   const [firstName, setFirstName] = useState(profile?.first_name ?? "");
   const [lastName, setLastName] = useState(profile?.last_name ?? "");
   const [university, setUniversity] = useState(profile?.university ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(
+    profile?.date_of_birth ?? ""
+  );
+  const [bio, setBio] = useState(profile?.bio ?? "");
   const [phoneLocal, setPhoneLocal] = useState(() => {
     // Stored E.164 -> local digits with the calling code split off.
     const raw = profile?.phone ?? "";
@@ -197,7 +277,15 @@ function Fields({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ firstName, lastName, university, phoneLocal, countryIso });
+        onSubmit({
+          firstName,
+          lastName,
+          university,
+          phoneLocal,
+          countryIso,
+          dateOfBirth,
+          bio,
+        });
       }}
       className="grid gap-3 sm:grid-cols-2"
     >
@@ -243,21 +331,32 @@ function Fields({
           />
         </div>
       </FieldRow>
-      {note && (
-        <div className="sm:col-span-2">
-          <Note ok={note.ok} text={note.text} />
-        </div>
-      )}
+      <FieldRow label="Date of birth">
+        <input
+          type="date"
+          value={dateOfBirth}
+          onChange={(e) => setDateOfBirth(e.target.value)}
+          className={INPUT}
+        />
+      </FieldRow>
       <div className="sm:col-span-2">
-        <button
-          type="submit"
-          disabled={saving || !profile}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-        >
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          {profile ? "Save profile" : "Pick a stream first to enable"}
-        </button>
+        <FieldRow label="Bio">
+          <textarea
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            rows={3}
+            className={cn(INPUT, "h-auto min-h-20 resize-y py-2.5")}
+            placeholder="A line or two about you"
+          />
+        </FieldRow>
       </div>
+      <FormActions
+        submitLabel={profile ? submitLabel : "Pick a stream first to enable"}
+        busy={saving}
+        disabled={!profile}
+        onCancel={onCancel}
+        className="sm:col-span-2"
+      />
     </form>
   );
 }
