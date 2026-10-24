@@ -713,6 +713,8 @@ export interface ContributorProgramStatus {
   contribution_cap: number | null;
   reviews_today: number;
   review_cap: number | null;
+  /** Identity fields the role gate requires — server echoes human labels. */
+  profile: { complete: boolean; missing: string[] };
 }
 
 export function getContributorStatus(): Promise<ContributorProgramStatus> {

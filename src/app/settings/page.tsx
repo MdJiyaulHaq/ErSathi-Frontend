@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ALargeSmall,
+  ArrowRight,
   Award,
   Bell,
   BookOpen,
@@ -1104,27 +1106,45 @@ function Settings() {
 
                     {/* student → apply (or reapply after rejection) */}
                     {(!contrib.is_contributor ||
-                      rejectedContributor) && (
-                      <form onSubmit={applyContributor}>
-                        <p className="mb-3 text-[13px] text-ink-secondary">
-                          Write question drafts for the bank. You can start
-                          right away — staff verification raises your daily
-                          limit.
-                        </p>
-                        <button
-                          type="submit"
-                          disabled={busy === "contrib"}
-                          className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
-                        >
-                          {busy === "contrib" && (
-                            <Loader2 size={16} className="animate-spin" />
-                          )}
-                          {rejectedContributor
-                            ? "Apply again"
-                            : "Become a contributor"}
-                        </button>
-                      </form>
-                    )}
+                      rejectedContributor) &&
+                      (contrib.profile && !contrib.profile.complete ? (
+                        <div className="rounded-xl border border-line bg-background px-4 py-3">
+                          <p className="text-[13px] text-ink-secondary">
+                            Contributors need a complete profile — add{" "}
+                            {contrib.profile.missing
+                              .join(", ")
+                              .toLowerCase()}
+                            .
+                          </p>
+                          <Link
+                            href="/profile"
+                            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline"
+                          >
+                            Complete your profile
+                            <ArrowRight size={13} />
+                          </Link>
+                        </div>
+                      ) : (
+                        <form onSubmit={applyContributor}>
+                          <p className="mb-3 text-[13px] text-ink-secondary">
+                            Write question drafts for the bank. You can start
+                            right away — staff verification raises your daily
+                            limit.
+                          </p>
+                          <button
+                            type="submit"
+                            disabled={busy === "contrib"}
+                            className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover disabled:opacity-60"
+                          >
+                            {busy === "contrib" && (
+                              <Loader2 size={16} className="animate-spin" />
+                            )}
+                            {rejectedContributor
+                              ? "Apply again"
+                              : "Become a contributor"}
+                          </button>
+                        </form>
+                      ))}
 
                     {/* verified → request Content Manager */}
                     {contrib.is_verified_contributor &&
