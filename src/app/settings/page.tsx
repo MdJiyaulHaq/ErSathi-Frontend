@@ -16,6 +16,7 @@ import {
   Lock,
   Monitor,
   Moon,
+  PenSquare,
   Sun,
   Stethoscope,
   User,
@@ -28,6 +29,7 @@ import { Skeleton } from "@/components/skeleton";
 import { Select, SelectOption } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
+  adminUrl,
   api,
   ApiError,
   applyForRole,
@@ -1067,6 +1069,21 @@ function Settings() {
                         </span>
                       )}
                     </div>
+
+                    {/* Approved → the workspace is admin (drafts live there) */}
+                    {(contrib.is_contributor ||
+                      contrib.is_verified_contributor ||
+                      contrib.is_content_manager) && (
+                      <a
+                        href={adminUrl("/admin/questions/question/")}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-11 items-center gap-2 justify-self-start rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-text transition-colors hover:bg-accent-hover"
+                      >
+                        <PenSquare size={16} />
+                        Contribute
+                      </a>
+                    )}
 
                     {/* contributor decision feedback */}
                     {contributorApp?.status === "pending" && (

@@ -6,6 +6,16 @@
  */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/** Admin link via the JWT→session bridge — the access token is
+ *  consumed once into an admin session cookie, so Contribute lands
+ *  inside /admin/ already logged in. The whole session-vs-JWT seam
+ *  lives in this one function. */
+export function adminUrl(path = "/admin/"): string {
+  const token = getAccessToken();
+  const next = encodeURIComponent(path);
+  return `${API_URL}/api/v1/auth/admin-bridge/?next=${next}&token=${token ?? ""}`;
+}
 const BASE = `${API_URL}/api/v1`;
 
 const ACCESS_KEY = "ersathi.access";

@@ -12,6 +12,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { ContributorCard } from "@/components/contributor-card";
 import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -231,7 +232,6 @@ function Profile() {
         )}
       </section>
 
-      {/* 
       {/* Daily goal editor */}
       <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
@@ -270,6 +270,9 @@ function Profile() {
           </button>
         </div>
       </section>
+
+      {/* Contributor workspace entry */}
+      <ContributorCard />
 
       {/* Sign out */}
       <button

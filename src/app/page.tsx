@@ -11,8 +11,9 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
+import { ContributorCard } from "@/components/contributor-card";
+import { PageContainer } from "@/components/page-container";
 import {
   api,
   ChapterProgress,
@@ -182,6 +183,10 @@ function Dashboard() {
             </div>
           ))}
         </div>
+
+        {/* Contributor entry — card decides what state to show */}
+        <ContributorCard />
+
         {/* Today's goal */}
         <section className={cn(CARD, "p-5")}>
           <div className="flex items-center justify-between">
