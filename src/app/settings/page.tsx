@@ -1,81 +1,40 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ALargeSmall,
-  ArrowRight,
   Award,
   Bell,
   BookOpen,
   Camera,
-  CheckCheck,
-  CheckCircle2,
   GraduationCap,
   Info,
   Loader2,
-  Lock,
   Monitor,
-  Moon,
-  PenSquare,
-  Sun,
-  Stethoscope,
   User,
   UserCog,
-  Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
-import { Select } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
-  api,
-  ApiError,
-  applyForRole,
-  ContributorProgramStatus,
-  createStudentProfile,
-  Field as StudyField,
-  getContributorStatus,
   getMyProfile,
   isProfileComplete,
-  listFields,
-  listPrograms,
-  logout,
-  NotificationItem,
-  Paginated,
-  Program,
-  setPassword,
   StudentProfile,
-  updateMyProfile,
   uploadAvatar,
 } from "@/lib/api";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import {
-  CollapsibleEditor,
-  FieldRow,
-  FormActions,
-  Note,
-  SummaryList,
-} from "@/components/form-bits";
+import { Note } from "@/components/form-bits";
 import { ProfileForm } from "@/components/profile-form";
 import { cn } from "@/lib/cn";
-import {
-  BUTTON_OUTLINE,
-  BUTTON_PRIMARY,
-  CARD,
-  INPUT,
-} from "@/lib/styles";
+import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
-import {
-  FontSizePref,
-  getFontSize,
-  getTheme,
-  setFontSize,
-  setTheme,
-  ThemePref,
-} from "@/lib/ui-prefs";
+import { Section } from "./section";
+import { PasswordSection } from "./password-section";
+import { LearningSections } from "./learning-sections";
+import { ContributorSection } from "./contributor-section";
+import { NotificationsSection } from "./notifications-section";
+import { AppearanceSection } from "./appearance-section";
+import { DangerSection } from "./danger-section";
 
 /** Settings sections — single source of truth for the nav rail,
     scrollspy, and page layout. Add a section here and give its
@@ -88,38 +47,6 @@ const SECTIONS = [
   { id: "appearance", label: "Appearance", Icon: Monitor },
   { id: "about", label: "About", Icon: Info },
 ] as const;
-
-function Section({
-  icon: Icon,
-  title,
-  hint,
-  id,
-  children,
-}: {
-  icon: typeof UserCog;
-  title: string;
-  hint: string;
-  id?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      id={id}
-      className={cn(CARD, "scroll-mt-20 p-5")}
-    >
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-          <Icon size={17} />
-        </span>
-        <div>
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          <p className="text-[12px] text-ink-secondary">{hint}</p>
-        </div>
-      </div>
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
 
 /** Small-caps group label, like iOS/macOS settings groups. */
 function Group({
@@ -166,80 +93,28 @@ function animateScrollTo(id: string, onDone?: () => void) {
 }
 
 function Settings() {
-  const router = useRouter();
   const user = useAuth();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [activeSection, setActiveSection] = useState("profile");
-  const [unread, setUnread] = useState<number | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // Collapsible editors — folded by default; save folds back.
-  const [pwEditing, setPwEditing] = useState(false);
-  const [streamEditing, setStreamEditing] = useState(false);
-  const [prefsEditing, setPrefsEditing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
   // lands above the 40% probe, so the spy would revert the highlight.
   const spyOn = useRef(true);
 
-  // stream
-  const [fields, setFields] = useState<StudyField[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [fieldId, setFieldId] = useState<number | null>(null);
-  const [programId, setProgramId] = useState<number | null>(null);
-
-  // prefs
-  const [instant, setInstant] = useState(true);
-  const [sessionLen, setSessionLen] = useState(10);
-
-  // contributor program
-  const [contrib, setContrib] = useState<ContributorProgramStatus | null>(
-    null
-  );
-  const [cmWhy, setCmWhy] = useState("");
-
-  // appearance — device-level prefs, applied instantly on click.
-  // Lazy initializers read localStorage (helpers default safely on
-  // the server where it doesn't exist).
-  const [theme, setThemePref] = useState<ThemePref>(() => getTheme());
-  const [fontSize, setFontSizePref] = useState<FontSizePref>(() =>
-    getFontSize()
-  );
-
-  // security
-  const [currentPw, setCurrentPw] = useState("");
-  const [newPw, setNewPw] = useState("");
-  const [confirmPw, setConfirmPw] = useState("");
-
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<{
-    key: string;
+  // Avatar upload — the only feedback this page still owns; each
+  // extracted section carries its own note/busy state.
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarNote, setAvatarNote] = useState<{
     ok: boolean;
     text: string;
   } | null>(null);
 
   useEffect(() => {
     getMyProfile()
-      .then((p) => {
-        setProfile(p);
-        if (p) {
-          setInstant(p.show_feedback_immediately);
-          setSessionLen(p.practice_question_count);
-          setProgramId(p.program);
-        }
-      })
+      .then(setProfile)
       .catch(() => setProfile(null))
       .finally(() => setLoaded(true));
-    listFields()
-      .then(setFields)
-      .catch(() => {});
-    api
-      .get<Paginated<NotificationItem>>("/notifications/")
-      .then((r) => setUnread(r.results.filter((n) => !n.is_read).length))
-      .catch(() => setUnread(null));
-    getContributorStatus()
-      .then(setContrib)
-      .catch(() => setContrib(null));
   }, []);
 
   // Scrollspy — each section owns the band [its top, next section's
@@ -290,241 +165,20 @@ function Settings() {
   async function onAvatarPicked(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setBusy("avatar");
+    setAvatarBusy(true);
     try {
       const p = await uploadAvatar(file);
       setProfile(p);
-      setNote({ key: "profile", ok: true, text: "Photo updated." });
+      setAvatarNote({ ok: true, text: "Photo updated." });
     } catch {
-      setNote({
-        key: "profile",
+      setAvatarNote({
         ok: false,
         text: "Upload failed — try another image.",
       });
     } finally {
-      setBusy(null);
+      setAvatarBusy(false);
       e.target.value = "";
     }
-  }
-
-  async function markAllRead() {
-    setBusy("notif");
-    try {
-      await api.post("/notifications/mark_all_read/");
-      setUnread(0);
-      setNote({ key: "notif", ok: true, text: "All notifications read." });
-    } catch {
-      setNote({ key: "notif", ok: false, text: "Could not update." });
-    }
-    setBusy(null);
-  }
-
-  function chooseTheme(t: ThemePref) {
-    setThemePref(t);
-    setTheme(t); // applies to <html> + persists — live preview
-  }
-
-  function chooseFontSize(s: FontSizePref) {
-    setFontSizePref(s);
-    setFontSize(s);
-  }
-
-  // Derive the selected field once programs load for the chosen program.
-  useEffect(() => {
-    if (profile && fieldId === null) {
-      // find the field of the saved program lazily
-      listPrograms()
-        .then((all) => {
-          const cur = all.find((p) => p.id === profile.program);
-          if (cur) setFieldId(cur.field);
-        })
-        .catch(() => {});
-    }
-  }, [profile, fieldId]);
-
-  useEffect(() => {
-    if (!fieldId) return;
-    listPrograms(fieldId)
-      .then(setPrograms)
-      .catch(() => setPrograms([]));
-  }, [fieldId]);
-
-  async function saveStream(e: React.FormEvent) {
-    e.preventDefault();
-    if (!programId) return;
-    setBusy("stream");
-    setNote(null);
-    try {
-      if (profile) {
-        const updated = await updateMyProfile({ program: programId });
-        setProfile(updated);
-      } else {
-        await createStudentProfile({ program: programId });
-        setProfile(await getMyProfile());
-      }
-      setNote({ key: "stream", ok: true, text: "Study stream updated." });
-      setStreamEditing(false);
-    } catch {
-      setNote({ key: "stream", ok: false, text: "Could not update stream." });
-    }
-    setBusy(null);
-  }
-
-  /** Pull the first field error out of a DRF ValidationError body. */
-  function apiErrText(err: unknown): string {
-    if (err instanceof ApiError && err.body && typeof err.body === "object") {
-      const body = err.body as Record<string, unknown>;
-      const first = body.target_role ?? body.detail ?? Object.values(body)[0];
-      if (Array.isArray(first)) return String(first[0]);
-      if (typeof first === "string") return first;
-    }
-    return "Something went wrong — try again.";
-  }
-
-  async function applyContributor(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy("contrib");
-    setNote(null);
-    try {
-      await applyForRole({ target_role: "contributor" });
-      setContrib(await getContributorStatus());
-      setNote({
-        key: "contrib",
-        ok: true,
-        text: "You're a contributor — up to 10 questions a day while staff verify you.",
-      });
-    } catch (err) {
-      setNote({ key: "contrib", ok: false, text: apiErrText(err) });
-    }
-    setBusy(null);
-  }
-
-  async function requestCM(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy("contrib");
-    setNote(null);
-    try {
-      await applyForRole({
-        target_role: "content_manager",
-        motivation: cmWhy,
-      });
-      setCmWhy("");
-      setContrib(await getContributorStatus());
-      setNote({
-        key: "contrib",
-        ok: true,
-        text: "Request sent — an administrator will review it.",
-      });
-    } catch (err) {
-      setNote({ key: "contrib", ok: false, text: apiErrText(err) });
-    }
-    setBusy(null);
-  }
-
-  async function savePrefs(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy("prefs");
-    setNote(null);
-    try {
-      if (!profile) {
-        if (!programId) {
-          setNote({
-            key: "prefs",
-            ok: false,
-            text: "Pick your study stream first.",
-          });
-          setBusy(null);
-          return;
-        }
-        await createStudentProfile({
-          program: programId,
-        });
-      }
-      const updated = await updateMyProfile({
-        show_feedback_immediately: instant,
-        practice_question_count: sessionLen,
-      });
-      setProfile(updated);
-      setNote({ key: "prefs", ok: true, text: "Preference saved." });
-      setPrefsEditing(false);
-    } catch {
-      setNote({ key: "prefs", ok: false, text: "Could not save preference." });
-    }
-    setBusy(null);
-  }
-
-  async function deleteAccount() {
-    setBusy("delete");
-    try {
-      await api.delete("/student-profiles/me/");
-      await logout();
-      router.replace("/login");
-    } catch {
-      setConfirmDelete(false);
-      setNote({
-        key: "danger",
-        ok: false,
-        text: "Could not delete — try again.",
-      });
-      setBusy(null);
-    }
-  }
-
-  async function savePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setNote(null);
-    if (newPw !== confirmPw) {
-      setNote({ key: "pw", ok: false, text: "New passwords don't match." });
-      return;
-    }
-    if (newPw.length < 8) {
-      setNote({
-        key: "pw",
-        ok: false,
-        text: "Password must be at least 8 characters.",
-      });
-      return;
-    }
-    setBusy("pw");
-    try {
-      await setPassword(currentPw, newPw);
-      setCurrentPw("");
-      setNewPw("");
-      setConfirmPw("");
-      setNote({ key: "pw", ok: true, text: "Password updated." });
-      setPwEditing(false);
-    } catch {
-      setNote({
-        key: "pw",
-        ok: false,
-        text: "Could not update — check your current password.",
-      });
-    }
-    setBusy(null);
-  }
-
-  /** Collapse + discard — each cancel restores saved state. */
-  function cancelPw() {
-    setCurrentPw("");
-    setNewPw("");
-    setConfirmPw("");
-    setNote(null);
-    setPwEditing(false);
-  }
-
-  function cancelStream() {
-    // fieldId=null re-derives the saved field via the lazy effect.
-    setFieldId(null);
-    setProgramId(profile?.program ?? null);
-    setNote(null);
-    setStreamEditing(false);
-  }
-
-  function cancelPrefs() {
-    setInstant(profile?.show_feedback_immediately ?? true);
-    setSessionLen(profile?.practice_question_count ?? 10);
-    setNote(null);
-    setPrefsEditing(false);
   }
 
   // Gate-required fields filled -> the profile editor can fold to a
@@ -578,688 +232,106 @@ function Settings() {
 
         <div className="flex flex-col gap-7">
           <Group label="Account">
-        {/* ---- Profile ---- */}
-        <Section
-          id="profile"
-          icon={UserCog}
-          title="Profile"
-          hint="How your name and details appear"
-        >
-          <div className="-mt-1 mb-4 flex items-center gap-4">
-            {profile?.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.avatar}
-                alt=""
-                className="h-14 w-14 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[17px] font-semibold text-accent">
-                {initialsOf(
-                  user?.first_name || user?.username,
-                  user?.last_name
-                )}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-medium">
-                {user?.first_name || user?.username}
-              </p>
-              <p className="truncate text-[13px] text-ink-tertiary">
-                @{user?.username} · {user?.email}
-              </p>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={onAvatarPicked}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy === "avatar"}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-background px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+            {/* ---- Profile ---- */}
+            <Section
+              id="profile"
+              icon={UserCog}
+              title="Profile"
+              hint="How your name and details appear"
             >
-              {busy === "avatar" ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Camera size={14} />
+              <div className="-mt-1 mb-4 flex items-center gap-4">
+                {profile?.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatar}
+                    alt=""
+                    className="h-14 w-14 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[17px] font-semibold text-accent">
+                    {initialsOf(
+                      user?.first_name || user?.username,
+                      user?.last_name
+                    )}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-medium">
+                    {user?.first_name || user?.username}
+                  </p>
+                  <p className="truncate text-[13px] text-ink-tertiary">
+                    @{user?.username} · {user?.email}
+                  </p>
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={onAvatarPicked}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={avatarBusy}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-background px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+                >
+                  {avatarBusy ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Camera size={14} />
+                  )}
+                  Change photo
+                </button>
+              </div>
+              {avatarNote && (
+                <Note ok={avatarNote.ok} text={avatarNote.text} />
               )}
-              Change photo
-            </button>
-          </div>
-          {/* Avatar-upload note lives on the shared keyed-note state;
-              the form itself owns its own save feedback. */}
-          {note?.key === "profile" && (
-            <Note ok={note.ok} text={note.text} />
-          )}
-          <ProfileForm
-            profile={profile}
-            onSaved={setProfile}
-            collapsible={profileComplete}
-          />
-        </Section>
-
-        {/* ---- Password ---- */}
-        <Section
-          id="password"
-          icon={Lock}
-          title="Password"
-          hint="Change your sign-in password"
-        >
-          <CollapsibleEditor
-            editing={pwEditing}
-            onEdit={() => {
-              setNote(null);
-              setPwEditing(true);
-            }}
-            editLabel="Change Password"
-            note={note?.key === "pw" ? note : null}
-            summary={
-              <SummaryList
-                rows={[{ label: "Password", value: "••••••••" }]}
+              <ProfileForm
+                profile={profile}
+                onSaved={setProfile}
+                collapsible={profileComplete}
               />
-            }
-          >
-            <form onSubmit={savePassword} className="grid gap-3">
-            <FieldRow label="Current password">
-              <input
-                type="password"
-                value={currentPw}
-                onChange={(e) => setCurrentPw(e.target.value)}
-                autoComplete="current-password"
-                required
-                className={INPUT}
-              />
-            </FieldRow>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FieldRow label="New password">
-                <input
-                  type="password"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  className={INPUT}
-                />
-              </FieldRow>
-              <FieldRow label="Confirm new password">
-                <input
-                  type="password"
-                  value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                  className={INPUT}
-                />
-              </FieldRow>
-            </div>
-            <FormActions
-              submitLabel="Update Password"
-              busy={busy === "pw"}
-              onCancel={cancelPw}
-              className="justify-self-start"
-            />
-            </form>
-          </CollapsibleEditor>
-        </Section>
+            </Section>
 
+            {/* ---- Password ---- */}
+            <PasswordSection />
           </Group>
 
           <Group label="Learning">
-        {/* ---- Study stream ---- */}
-        <Section
-          id="stream"
-          icon={BookOpen}
-          title="Study stream"
-          hint="Subjects and chapters shown to you"
-        >
-          <CollapsibleEditor
-            editing={streamEditing}
-            onEdit={() => {
-              setNote(null);
-              setStreamEditing(true);
-            }}
-            editLabel="Change stream"
-            note={note?.key === "stream" ? note : null}
-            summary={
-              <SummaryList
-                rows={[
-                  { label: "Field", value: profile?.field_name },
-                  { label: "Program", value: profile?.program_name },
-                ]}
-              />
-            }
-          >
-            <form onSubmit={saveStream}>
-            <div className="grid grid-cols-2 gap-3">
-              {fields.map((f) => {
-                const Icon =
-                  f.name === "Medical"
-                    ? Stethoscope
-                    : f.name === "Engineering"
-                      ? GraduationCap
-                      : BookOpen;
-                const active = fieldId === f.id;
-                return (
-                  <button
-                    type="button"
-                    key={f.id}
-                    onClick={() => {
-                      setFieldId(f.id);
-                      setProgramId(null);
-                    }}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-xl border p-3.5 text-[14px] font-medium transition-colors",
-                      active
-                        ? "border-accent bg-accent-soft text-accent"
-                        : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                    )}
-                  >
-                    <Icon size={20} />
-                    {f.name}
-                  </button>
-                );
-              })}
-            </div>
-            {fieldId !== null && (
-              <div className="mt-3">
-                <FieldRow label="Program">
-                  <Select
-                    options={programs.map((p) => ({
-                      value: p.id,
-                      label: p.name,
-                    }))}
-                    value={programId}
-                    onChange={setProgramId}
-                    placeholder="Select your program"
-                  />
-                </FieldRow>
-              </div>
-            )}
-            <FormActions
-              submitLabel="Update stream"
-              busy={busy === "stream"}
-              disabled={!programId}
-              onCancel={cancelStream}
-              className="mt-4"
-            />
-            </form>
-          </CollapsibleEditor>
-        </Section>
-
-        {/* ---- Practice ---- */}
-        <Section
-          id="practice"
-          icon={Zap}
-          title="Practice"
-          hint="How sessions draw and grade questions"
-        >
-          <CollapsibleEditor
-            editing={prefsEditing}
-            onEdit={() => {
-              setNote(null);
-              setPrefsEditing(true);
-            }}
-            editLabel="Edit preferences"
-            note={note?.key === "prefs" ? note : null}
-            summary={
-              <SummaryList
-                rows={[
-                  {
-                    label: "Feedback",
-                    value: instant
-                      ? "Instant feedback"
-                      : "Results at the end",
-                  },
-                  {
-                    label: "Questions per session",
-                    value: String(sessionLen),
-                  },
-                ]}
-              />
-            }
-          >
-            <form onSubmit={savePrefs}>
-            <div className="grid gap-2">
-              {[
-                {
-                  value: true,
-                  title: "Instant feedback",
-                  hint: "See the correct answer right after each question",
-                },
-                {
-                  value: false,
-                  title: "Results at the end",
-                  hint: "Answer all questions, then review the scorecard",
-                },
-              ].map((opt) => (
-                <button
-                  type="button"
-                  key={String(opt.value)}
-                  onClick={() => setInstant(opt.value)}
-                  aria-pressed={instant === opt.value}
-                  className={cn(
-                    "flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors",
-                    instant === opt.value
-                      ? "border-accent bg-accent-soft"
-                      : "border-line bg-background hover:border-accent/50"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                      instant === opt.value
-                        ? "border-accent bg-accent text-accent-text"
-                        : "border-line bg-surface"
-                    )}
-                  >
-                    {instant === opt.value && <CheckCircle2 size={12} />}
-                  </span>
-                  <span>
-                    <span className="block text-[14px] font-semibold">
-                      {opt.title}
-                    </span>
-                    <span className="block text-[12px] text-ink-secondary">
-                      {opt.hint}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-4 mb-2 text-[13px] font-medium text-ink-secondary">
-              Questions per session
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[5, 10, 15, 20, 25].map((n) => (
-                <button
-                  type="button"
-                  key={n}
-                  onClick={() => setSessionLen(n)}
-                  aria-pressed={sessionLen === n}
-                  className={cn(
-                    "h-9 min-w-11 rounded-lg border px-3 text-[14px] font-semibold transition-colors",
-                    sessionLen === n
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                  )}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            <FormActions
-              submitLabel="Update preferences"
-              busy={busy === "prefs"}
-              onCancel={cancelPrefs}
-              className="mt-4"
-            />
-            </form>
-          </CollapsibleEditor>
-        </Section>
-
-        {/* ---- Contributor program ---- */}
-        <Section
-          id="contributor"
-          icon={Award}
-          title="Contributor program"
-          hint="Author questions and grow toward Content Manager"
-        >
-          {!contrib ? (
-            <p className="text-[13px] text-ink-secondary">
-              Couldn&apos;t load contributor status.
-            </p>
-          ) : (
-            <div className="grid gap-4">
-              {(() => {
-                const contributorApp = contrib.applications.find(
-                  (a) => a.target_role === "contributor"
-                );
-                const cmApp = contrib.applications.find(
-                  (a) => a.target_role === "content_manager"
-                );
-                const rejectedContributor =
-                  contributorApp?.status === "rejected";
-                return (
-                  <>
-                    {/* role chip + today's usage */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                      <span
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                          contrib.is_content_manager
-                            ? "bg-accent-soft text-accent"
-                            : contrib.is_verified_contributor
-                              ? "bg-mint-soft text-mint-text"
-                              : "border border-line text-ink-secondary"
-                        )}
-                      >
-                        {contrib.is_content_manager
-                          ? "Content Manager"
-                          : contrib.is_verified_contributor
-                            ? "Verified contributor"
-                            : contrib.is_contributor
-                              ? "Contributor · pending verification"
-                              : "Student"}
-                      </span>
-                      {contrib.contribution_cap != null &&
-                        contrib.contribution_cap > 0 && (
-                          <span className="text-[12px] text-ink-secondary">
-                            {contrib.contributions_today}/
-                            {contrib.contribution_cap} contributions today
-                          </span>
-                        )}
-                      {contrib.review_cap != null && (
-                        <span className="text-[12px] text-ink-secondary">
-                          {contrib.reviews_today}/{contrib.review_cap} reviews
-                          today
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Approved → in-app workspace: review queue for
-                        CMs, workspace link for contributors */}
-                    {(contrib.is_contributor ||
-                      contrib.is_verified_contributor ||
-                      contrib.is_content_manager) && (
-                      <Link
-                        href="/contribute"
-                        className={cn(
-                          BUTTON_PRIMARY,
-                          "h-11 gap-2 justify-self-start px-5 text-[15px]"
-                        )}
-                      >
-                        <PenSquare size={16} />
-                        Contribute
-                      </Link>
-                    )}
-
-                    {/* contributor decision feedback */}
-                    {contributorApp?.status === "pending" && (
-                      <p className="text-[13px] text-ink-secondary">
-                        Your application is pending — you can already author
-                        up to {contrib.contribution_cap ?? 10} questions a
-                        day. Approval raises the limit to 20.
-                      </p>
-                    )}
-                    {rejectedContributor && (
-                      <div className="rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger">
-                        Your contributor application was declined
-                        {contributorApp.decision_note
-                          ? `: ${contributorApp.decision_note}`
-                          : "."}
-                      </div>
-                    )}
-
-                    {/* student → apply (or reapply after rejection) */}
-                    {(!contrib.is_contributor ||
-                      rejectedContributor) &&
-                      (contrib.profile && !contrib.profile.complete ? (
-                        <div className="rounded-xl border border-line bg-background px-4 py-3">
-                          <p className="text-[13px] text-ink-secondary">
-                            Contributors need a complete profile — add{" "}
-                            {contrib.profile.missing
-                              .join(", ")
-                              .toLowerCase()}
-                            .
-                          </p>
-                          <Link
-                            href="#profile"
-                            className={cn(BUTTON_PRIMARY, "mt-3")}
-                          >
-                            Complete your profile
-                            <ArrowRight size={14} />
-                          </Link>
-                        </div>
-                      ) : (
-                        <form onSubmit={applyContributor}>
-                          <p className="mb-3 text-[13px] text-ink-secondary">
-                            Write question drafts for the bank. You can start
-                            right away — staff verification raises your daily
-                            limit.
-                          </p>
-                          <FormActions
-                            submitLabel={
-                              rejectedContributor
-                                ? "Apply again"
-                                : "Become a contributor"
-                            }
-                            busy={busy === "contrib"}
-                          />
-                        </form>
-                      ))}
-
-                    {/* verified → request Content Manager */}
-                    {contrib.is_verified_contributor &&
-                      !contrib.is_content_manager &&
-                      cmApp?.status !== "pending" && (
-                        <form
-                          onSubmit={requestCM}
-                          className="grid gap-3 border-t border-line pt-4"
-                        >
-                          {cmApp?.status === "rejected" && (
-                            <div className="rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger">
-                              Your Content Manager request was declined
-                              {cmApp.decision_note
-                                ? `: ${cmApp.decision_note}`
-                                : "."}
-                            </div>
-                          )}
-                          <p className="text-[13px] text-ink-secondary">
-                            Content Managers review and publish contributor
-                            drafts — up to {contrib.review_cap ?? 30} reviews
-                            a day. An administrator decides your request.
-                          </p>
-                          <FieldRow label="Why you should review questions">
-                            <textarea
-                              value={cmWhy}
-                              onChange={(e) => setCmWhy(e.target.value)}
-                              rows={3}
-                              required
-                              placeholder="Experience, accuracy, time you can commit…"
-                              className={cn(
-                                INPUT,
-                                "h-auto min-h-20 resize-y py-2.5"
-                              )}
-                            />
-                          </FieldRow>
-                          <button
-                            type="submit"
-                            disabled={busy === "contrib"}
-                            className={cn(
-                              BUTTON_OUTLINE,
-                              "h-11 gap-2 justify-self-start px-5 text-[15px] disabled:opacity-60"
-                            )}
-                          >
-                            {busy === "contrib" && (
-                              <Loader2
-                                size={16}
-                                className="animate-spin"
-                              />
-                            )}
-                            Request Content Manager
-                          </button>
-                        </form>
-                      )}
-                    {cmApp?.status === "pending" && (
-                      <p className="text-[13px] text-ink-secondary">
-                        Your Content Manager request is with the
-                        administrators.
-                      </p>
-                    )}
-
-                    {note?.key === "contrib" && (
-                      <Note ok={note.ok} text={note.text} />
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          )}
-        </Section>
+            <LearningSections profile={profile} setProfile={setProfile} />
+            <ContributorSection />
           </Group>
 
           <Group label="Notifications">
-        <Section
-          id="notifications"
-          icon={Bell}
-          title="Notifications"
-          hint="Unread updates and reminders"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-[14px] text-ink-secondary">
-              {unread === null ? (
-                "Couldn't load notifications"
-              ) : unread === 0 ? (
-                "You're all caught up"
-              ) : (
-                <>
-                  <span className="font-semibold text-ink">{unread}</span>{" "}
-                  unread notification{unread === 1 ? "" : "s"}
-                </>
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={markAllRead}
-              disabled={busy === "notif" || !unread}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line bg-background px-4 text-[14px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
-            >
-              {busy === "notif" ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <CheckCheck size={15} />
-              )}
-              Mark all read
-            </button>
-          </div>
-          {note?.key === "notif" && <Note ok={note.ok} text={note.text} />}
-        </Section>
+            <NotificationsSection />
           </Group>
 
           <Group label="Appearance">
-        <Section
-          id="appearance"
-          icon={Monitor}
-          title="Theme & text"
-          hint="Applied instantly, remembered on this device"
-        >
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { v: "system", label: "System", Icon: Monitor },
-                { v: "light", label: "Light", Icon: Sun },
-                { v: "dark", label: "Dark", Icon: Moon },
-              ] as const
-            ).map(({ v, label, Icon }) => (
-              <button
-                type="button"
-                key={v}
-                onClick={() => chooseTheme(v)}
-                aria-pressed={theme === v}
-                className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-xl border py-3 text-[13px] font-medium transition-colors",
-                  theme === v
-                    ? "border-accent bg-accent-soft text-accent"
-                    : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                )}
-              >
-                <Icon size={18} />
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-4 mb-2 text-[13px] font-medium text-ink-secondary">
-            Text size
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { v: "sm", label: "Small", sz: "text-[12px]" },
-                { v: "md", label: "Default", sz: "text-[15px]" },
-                { v: "lg", label: "Large", sz: "text-[18px]" },
-              ] as const
-            ).map(({ v, label, sz }) => (
-              <button
-                type="button"
-                key={v}
-                onClick={() => chooseFontSize(v)}
-                aria-pressed={fontSize === v}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border py-3 font-medium transition-colors",
-                  fontSize === v
-                    ? "border-accent bg-accent-soft text-accent"
-                    : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                )}
-              >
-                <ALargeSmall size={18} />
-                <span className={sz}>{label}</span>
-              </button>
-            ))}
-          </div>
-        </Section>
+            <AppearanceSection />
           </Group>
 
           <Group label="About">
-        <div
-          id="about"
-          className={cn(CARD, "scroll-mt-20 p-5")}
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <GraduationCap size={17} />
-            </span>
-            <div>
-              <h2 className="text-[15px] font-semibold">ErSathi</h2>
-              <p className="text-[12px] text-ink-secondary">
-                Exam-prep companion for engineering & medical entrance
+            <div id="about" className={cn(CARD, "scroll-mt-20 p-5")}>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <GraduationCap size={17} />
+                </span>
+                <div>
+                  <h2 className="text-[15px] font-semibold">ErSathi</h2>
+                  <p className="text-[12px] text-ink-secondary">
+                    Exam-prep companion for engineering & medical entrance
+                  </p>
+                </div>
+              </div>
+              <p className="mt-4 text-[13px] text-ink-tertiary">
+                Version 0.1.0 · dev build
               </p>
             </div>
-          </div>
-          <p className="mt-4 text-[13px] text-ink-tertiary">
-            Version 0.1.0 · dev build
-          </p>
-        </div>
           </Group>
 
           {/* ---- Danger zone ---- */}
-          <section className="mt-6 rounded-2xl border border-danger/40 bg-surface p-5">
-            <h2 className="text-[15px] font-semibold text-danger">
-              Danger zone
-            </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">
-              Deleting signs you out on every device. Sign back in within{" "}
-              <strong className="font-medium text-ink">30 days</strong> and
-              everything is restored — after that, your data is gone
-              permanently.
-            </p>
-            <button
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy === "delete"}
-              className="mt-4 h-10 rounded-xl border border-danger/50 px-4 text-[14px] font-medium text-danger transition-colors hover:bg-danger-soft disabled:opacity-50"
-            >
-              Delete account
-            </button>
-            {note?.key === "danger" && (
-              <div className="mt-3">
-                <Note ok={note.ok} text={note.text} />
-              </div>
-            )}
-          </section>
-          <ConfirmDialog
-            open={confirmDelete}
-            title="Delete your account?"
-            message="You'll be signed out on every device. Sign back in within 30 days and everything is restored — after that it's gone permanently."
-            confirmLabel="Delete account"
-            requireText={user?.username ?? "DELETE"}
-            busy={busy === "delete"}
-            onConfirm={deleteAccount}
-            onCancel={() => setConfirmDelete(false)}
-          />
+          <DangerSection username={user?.username ?? "DELETE"} />
         </div>
       </div>
     </PageContainer>
