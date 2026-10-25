@@ -130,6 +130,22 @@ function AttemptRunner() {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setBusy(true);
+    // Flush dwell on the open slot — pick()/goTo() only accrue on
+    // answer/navigation, so the interval between the last event and
+    // Submit would otherwise be dropped from time_taken. Re-answering
+    // the same option is idempotent server-side.
+    accrueSlotTime(slotTimes.current, slotSince, current?.slot);
+    if (current?.answered_at != null) {
+      try {
+        await answerExamAttempt(examId, attemptId, {
+          slot: current.slot,
+          selected_option: current.selected_option,
+          time_taken: Math.round(slotTimes.current.get(current.slot) ?? 0),
+        });
+      } catch {
+        // Best effort — a failed flush must not block the submit.
+      }
+    }
     try {
       setAttempt(await submitExamAttempt(examId, attemptId));
     } catch (e) {
@@ -143,7 +159,7 @@ function AttemptRunner() {
       setBusy(false);
       setConfirming(false);
     }
-  }, [examId, attemptId, refreshAttempt]);
+  }, [current, examId, attemptId, refreshAttempt]);
 
   /* ---------- countdown ---------- */
 
