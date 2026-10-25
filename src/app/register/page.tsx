@@ -10,6 +10,7 @@ import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProgramPicker } from "@/components/program-picker";
 import { IconInput } from "@/components/icon-input";
+import { GoogleSignInButton } from "@/components/google-signin-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -76,9 +77,10 @@ export default function RegisterPage() {
         </div>
 
         {step === 1 && (
+        <div className={cn(CARD, "p-6")}>
+          <GoogleSignInButton />
         <form
           onSubmit={onSubmit}
-          className={cn(CARD, "p-6")}
         >
           <IconInput
             label="Username"
@@ -142,6 +144,7 @@ export default function RegisterPage() {
             Create account
           </button>
         </form>
+        </div>
         )}
 
         {step === 2 && <ProgramPicker onDone={() => router.replace("/")} />}

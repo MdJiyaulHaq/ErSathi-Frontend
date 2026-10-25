@@ -191,6 +191,36 @@ export async function resetPasswordConfirm(
   );
 }
 
+/* ---- social auth (Google OAuth2) ---- */
+
+/** Step 1 — get Google's authorization URL from the backend.
+ *  credentials:"include" matters: djoser.social stores the OAuth
+ *  state nonce in the session; step 2 must send the cookie back. */
+export async function getGoogleAuthUrl(): Promise<string> {
+  const redirectUri = `${window.location.origin}/auth/callback`;
+  const data = await api.get<{ authorization_url: string }>(
+    `/auth/o/google-oauth2/?redirect_uri=${encodeURIComponent(redirectUri)}`,
+    { anonymous: true, credentials: "include" }
+  );
+  return data.authorization_url;
+}
+
+/** Step 2 — exchange the callback's code+state for JWT tokens.
+ *  New users are created on the fly; needs_onboarding then routes
+ *  them through the program picker like any fresh signup. */
+export async function googleAuthCallback(
+  code: string,
+  state: string
+): Promise<AuthTokens> {
+  const tokens = await api.post<AuthTokens>(
+    "/auth/o/google-oauth2/",
+    { code, state },
+    { anonymous: true, credentials: "include" }
+  );
+  setTokens(tokens.access, tokens.refresh);
+  return tokens;
+}
+
 export interface CurrentUser {
   id: number;
   username: string;

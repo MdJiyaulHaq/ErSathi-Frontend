@@ -7,6 +7,7 @@ import { GraduationCap, Loader2, Lock, User } from "lucide-react";
 import { ApiError, login } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { IconInput } from "@/components/icon-input";
+import { GoogleSignInButton } from "@/components/google-signin-button";
 import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -56,10 +57,9 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <form
-          onSubmit={onSubmit}
-          className={cn(CARD, "p-6")}
-        >
+        <div className={cn(CARD, "p-6")}>
+          <GoogleSignInButton />
+          <form onSubmit={onSubmit}>
           <IconInput
             label="Username"
             icon={User}
@@ -105,7 +105,8 @@ export default function LoginPage() {
             {busy && <Loader2 size={17} className="animate-spin" />}
             Sign in
           </button>
-        </form>
+          </form>
+        </div>
 
         <p className="mt-6 text-center text-[13px] text-ink-tertiary">
           Don&apos;t have an account?{" "}
