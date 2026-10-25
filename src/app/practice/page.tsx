@@ -74,9 +74,14 @@ function Practice() {
   const [selected, setSelected] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [score, setScore] = useState({ correct: 0, answered: 0 });
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const askedAt = useRef<number>(0);
+  // Synchronous submit lock — `submitting` is state, so a fast double
+  // click can pass the guard before the disabled render lands. The
+  // backend has no unique constraint on attempts; the ref closes it.
+  const submitLock = useRef(false);
   // Default to instant feedback if the profile is missing/not yet loaded.
   const instant = profile?.show_feedback_immediately ?? true;
 
@@ -155,6 +160,7 @@ function Practice() {
     setIndex(0);
     setSelected(null);
     setResult(null);
+    setError(null);
     setScore({ correct: 0, answered: 0 });
     setHistory([]);
     setStage("session");
@@ -166,19 +172,21 @@ function Practice() {
       .catch(() => setQuestions([]));
   }
 
-  // Stamp question timing when a session starts (index resets to 0).
-  useEffect(() => {
-    if (stage === "session" && index === 0) {
-      askedAt.current = Date.now();
-    }
-  }, [stage, index]);
-
   const q = questions?.[index] ?? null;
   const done = questions !== null && index >= questions.length;
 
+  // Start the per-question clock when a question actually renders —
+  // session entry predates the draw, so timing must wait for `q`,
+  // not the stage. `next()` relies on this too: index → new q → stamp.
+  useEffect(() => {
+    if (q) askedAt.current = Date.now();
+  }, [q]);
+
   async function submit() {
-    if (!q || selected === null || submitting) return;
+    if (!q || selected === null || submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
+    setError(null);
     try {
       const attempt = await api.post<QuestionAttempt>(
         "/progress/question-attempts/",
@@ -211,8 +219,9 @@ function Practice() {
         correct: s.correct + (attempt.is_correct ? 1 : 0),
       }));
     } catch {
-      setResult(null);
+      setError("Couldn't record that answer — try again.");
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   }
@@ -221,7 +230,7 @@ function Practice() {
     setIndex((i) => i + 1);
     setSelected(null);
     setResult(null);
-    askedAt.current = Date.now();
+    // askedAt is stamped by the question-render effect.
   }
 
   function restart() {
@@ -567,8 +576,17 @@ function Practice() {
         <span className="truncate">
           {scope.label} · {index + 1} of {questions.length}
         </span>
-        <span className="shrink-0 rounded-full bg-mint-soft px-2.5 py-1 text-mint-text">
-          {score.correct} correct
+        <span className="flex shrink-0 items-center gap-3">
+          <span className="rounded-full bg-mint-soft px-2.5 py-1 text-mint-text">
+            {score.correct} correct
+          </span>
+          {/* Answers already posted server-side — leaving just exits the UI. */}
+          <button
+            onClick={backToPicker}
+            className="text-ink-tertiary transition-colors hover:text-ink"
+          >
+            Exit
+          </button>
         </span>
       </div>
       <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-surface-raised">
@@ -661,6 +679,10 @@ function Practice() {
               <p className="mt-1 text-ink-secondary">{q!.explanation}</p>
             )}
           </div>
+        )}
+
+        {error && (
+          <p className="mt-4 text-[13px] font-medium text-danger">{error}</p>
         )}
 
         {/* Actions */}
