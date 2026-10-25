@@ -42,12 +42,17 @@ const shot = (p, name) =>
 // ---------- 0. Fixture: clean slate for ui_student ----------
 // A previous run leaves ui_student a verified CM and ui_reg_new
 // registered — the checks assume neither. Reset roles + drop the
-// register-run user so the script is idempotent.
+// register-run user so the script is idempotent. Stale pending
+// applications from prior runs (sections 10-11 create them) would
+// otherwise crowd the admin list section 7 picks from.
 console.log("== fixture: clean slate ==");
 shell(
   `from core.models import User, RoleApplication, StudentProfile; ` +
     `from taxonomy.models import Program; ` +
     `User.objects.filter(username='ui_reg_new').delete(); ` +
+    `RoleApplication.objects.filter(` +
+    `user__username__in=['ui_capped','ui_rejectme'],` +
+    `status='pending').delete(); ` +
     `u=User.objects.get(username='ui_student'); ` +
     `RoleApplication.objects.filter(user=u).delete(); ` +
     `u.groups.clear(); u.is_staff=False; u.save(); ` +
@@ -196,8 +201,11 @@ check(true, "admin login ok");
 await page.goto(`${BE}/admin/core/roleapplication/?status__exact=pending`, {
   waitUntil: "networkidle",
 });
-// approve the pending CM application
-const cb = page.locator('input[name="_selected_action"]').first();
+// approve ui_student's pending CM application — pick the row by
+// email, not .first(): another user's pending application may sort
+// first and steal the approve (section 10 uses the same pattern).
+const row7 = page.locator("tr", { hasText: "ui@s.dev" });
+const cb = row7.locator('input[name="_selected_action"]');
 if (await cb.count()) {
   await cb.check();
   await page.selectOption('select[name="action"]', "approve_applications");
