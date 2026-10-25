@@ -202,6 +202,7 @@ function AttemptRunner() {
       if (res.is_correct !== undefined) {
         patch.is_correct = res.is_correct;
         patch.correct_option = res.correct_option ?? null;
+        patch.explanation = res.explanation ?? null;
       }
       patchSlot(current.slot, patch);
     } catch (e) {
@@ -509,6 +510,13 @@ function QuestionCard({
           )}
         </p>
       )}
+
+      {q.correct_option !== null && q.explanation && (
+        <div className="mt-3 rounded-xl bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-secondary">
+          <span className="font-semibold text-ink">Explanation: </span>
+          {q.explanation}
+        </div>
+      )}
     </div>
   );
 }
@@ -516,11 +524,17 @@ function QuestionCard({
 /* ============================== results ============================== */
 
 function Results({ exam, attempt }: { exam: Exam; attempt: ExamAttempt }) {
+  const [mistakesOnly, setMistakesOnly] = useState(false);
   const passed = attempt.score_percentage >= exam.pass_score;
   const correct = attempt.paper.filter((q) => q.is_correct === true).length;
   const skipped = attempt.paper.filter(
     (q) => q.selected_option === null
   ).length;
+  // "Mistakes" = wrong + skipped — what a student actually reviews.
+  const mistakes = attempt.paper.length - correct;
+  const reviewList = mistakesOnly
+    ? attempt.paper.filter((q) => q.is_correct !== true)
+    : attempt.paper;
 
   return (
     <div className="space-y-4">
@@ -564,16 +578,32 @@ function Results({ exam, attempt }: { exam: Exam; attempt: ExamAttempt }) {
         </Link>
       </div>
 
-      {/* Per-question review */}
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">
-        Review
-      </p>
+      {/* Per-question review — the mistakes toggle keeps long papers
+          manageable; wrong + skipped are what a student re-learns. */}
+      <div className="flex items-center justify-between">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">
+          Review
+        </p>
+        {mistakes > 0 && (
+          <button
+            onClick={() => setMistakesOnly((v) => !v)}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors",
+              mistakesOnly
+                ? "bg-danger-soft text-danger"
+                : "bg-surface-raised text-ink-secondary shadow-card hover:text-accent"
+            )}
+          >
+            {mistakesOnly ? "Showing mistakes" : `Mistakes only (${mistakes})`}
+          </button>
+        )}
+      </div>
       <ul className="space-y-3">
-        {attempt.paper.map((q, i) => (
+        {reviewList.map((q) => (
           <li key={q.slot}>
             <QuestionCard
               q={q}
-              idx={i}
+              idx={attempt.paper.indexOf(q)}
               total={attempt.paper.length}
               locked
               onPick={() => {}}

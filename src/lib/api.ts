@@ -614,6 +614,8 @@ export interface PaperQuestion {
   marks_awarded: string | null;
   /** null while grading is hidden; revealed with is_correct. */
   correct_option: number | null;
+  /** Why the answer is right — same reveal gate as correct_option. */
+  explanation: string | null;
 }
 
 export interface ExamAttempt {
@@ -636,6 +638,7 @@ export interface AnswerResult {
   /** tutor mode only. */
   is_correct?: boolean;
   correct_option?: number | null;
+  explanation?: string | null;
 }
 
 /** Planned paper size — fixed sections contribute item count, pools their
