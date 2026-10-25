@@ -166,6 +166,31 @@ export async function logout() {
   clearTokens();
 }
 
+/** Ask for a password-reset email. Always resolves — the API
+ *  answers 204 for unknown addresses too, so the response never
+ *  reveals whether the email is registered. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api.post(
+    "/auth/users/reset_password/",
+    { email },
+    { anonymous: true }
+  );
+}
+
+/** Complete a reset with the uid/token pair from the emailed link.
+ *  400 = link expired/invalid/already used. */
+export async function resetPasswordConfirm(
+  uid: string,
+  token: string,
+  password: string
+): Promise<void> {
+  await api.post(
+    "/auth/users/reset_password_confirm/",
+    { uid, token, new_password: password, re_new_password: password },
+    { anonymous: true }
+  );
+}
+
 export interface CurrentUser {
   id: number;
   username: string;

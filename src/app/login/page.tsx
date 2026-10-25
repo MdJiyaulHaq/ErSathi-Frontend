@@ -82,6 +82,15 @@ export default function LoginPage() {
             placeholder="••••••••"
           />
 
+          <div className="mt-2 text-right">
+            <Link
+              href="/forgot-password"
+              className="text-[13px] font-medium text-ink-tertiary hover:text-accent"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger">
               {error}
