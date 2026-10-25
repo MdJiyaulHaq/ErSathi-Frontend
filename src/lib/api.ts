@@ -206,15 +206,19 @@ export async function getGoogleAuthUrl(): Promise<string> {
 }
 
 /** Step 2 — exchange the callback's code+state for JWT tokens.
- *  New users are created on the fly; needs_onboarding then routes
- *  them through the program picker like any fresh signup. */
+ *  Djoser reads both from request.GET (ProviderAuthSerializer has no
+ *  writable fields), so they ride the query string; the empty {} body
+ *  just keeps DRF's JSON parser happy. New users are created on the
+ *  fly — needs_onboarding then routes them through the program picker. */
 export async function googleAuthCallback(
   code: string,
   state: string
 ): Promise<AuthTokens> {
   const tokens = await api.post<AuthTokens>(
-    "/auth/o/google-oauth2/",
-    { code, state },
+    `/auth/o/google-oauth2/?state=${encodeURIComponent(
+      state
+    )}&code=${encodeURIComponent(code)}`,
+    {},
     { anonymous: true, credentials: "include" }
   );
   setTokens(tokens.access, tokens.refresh);
