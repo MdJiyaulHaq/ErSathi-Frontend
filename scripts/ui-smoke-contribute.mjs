@@ -124,7 +124,9 @@ try {
   check(true, "student → access-needed state");
   await sctx.close();
 } finally {
-  for (const pk of [qApprove, qReject]) pk && dropQuestion(pk);
+  for (const pk of [qApprove, qReject]) {
+    if (pk) dropQuestion(pk);
+  }
   await browser.close();
 }
 summary();
