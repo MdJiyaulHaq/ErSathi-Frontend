@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { GraduationCap, Loader2, Lock } from "lucide-react";
-import { resetPasswordConfirm } from "@/lib/api";
+import { ApiError, resetPasswordConfirm } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { IconInput } from "@/components/icon-input";
 import { CARD } from "@/lib/styles";
@@ -34,6 +34,7 @@ function ResetPasswordForm() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!uid || !token) return; // unreachable — form only renders with both
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -44,11 +45,21 @@ function ResetPasswordForm() {
     }
     setBusy(true);
     try {
-      await resetPasswordConfirm(uid!, token!, password);
+      await resetPasswordConfirm(uid, token, password);
       setDone(true);
-    } catch {
+    } catch (err) {
+      // A 400 can be a bad/expired token OR a Django password-validator
+      // rejection — surface field errors verbatim so a weak password on
+      // a valid link doesn't read as a broken link.
+      const body =
+        err instanceof ApiError && err.body && typeof err.body === "object"
+          ? (err.body as Record<string, string[]>)
+          : {};
+      const pwErr = body.new_password ?? body.re_new_password;
       setError(
-        "This reset link is invalid or has expired — request a new one."
+        pwErr?.length
+          ? pwErr.join(" ")
+          : "This reset link is invalid or has expired — request a new one."
       );
     } finally {
       setBusy(false);
