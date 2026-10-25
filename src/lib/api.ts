@@ -298,12 +298,16 @@ export interface Question {
   question_type: string;
   stem: number | null;
   chapter: number;
+  /** Review-queue context — serialized for every reader. */
+  chapter_number?: number;
+  chapter_title?: string;
   topic: number | null;
   text: string;
   explanation: string;
   marks: number;
   difficulty: string;
   status: string;
+  created_by_username?: string;
   options: AnswerOption[];
 }
 
@@ -527,6 +531,41 @@ export async function practiceQuestions(opts: {
   if (opts.subject) params.set("subject", String(opts.subject));
   if (opts.chapter) params.set("chapter", String(opts.chapter));
   return api.get<Question[]>(`/questions/practice/?${params}`);
+}
+
+export interface QuestionReview {
+  id: number;
+  question: number;
+  step: number;
+  reviewer: number;
+  reviewer_username: string;
+  decision: "approved" | "rejected";
+  comment: string;
+  created_at: string;
+}
+
+/** GET /questions/ — privileged bank list; `status=in_review` is the CM queue. */
+export async function listQuestions(opts: {
+  status?: string;
+  ordering?: string;
+  pageSize?: number;
+}): Promise<Paginated<Question>> {
+  const params = new URLSearchParams({
+    page_size: String(opts.pageSize ?? 50),
+  });
+  if (opts.status) params.set("status", opts.status);
+  if (opts.ordering) params.set("ordering", opts.ordering);
+  return api.get<Paginated<Question>>(`/questions/?${params}`);
+}
+
+/** POST /questions/{id}/reviews/ — record the gate decision. CM-only;
+ *  the model enforces the daily cap, author≠reviewer, and
+ *  comment-required-on-reject. */
+export function reviewQuestion(
+  id: number,
+  payload: { decision: "approved" | "rejected"; comment?: string }
+): Promise<QuestionReview> {
+  return api.post<QuestionReview>(`/questions/${id}/reviews/`, payload);
 }
 
 export interface TodayProgress {
@@ -786,6 +825,8 @@ export interface ContributorProgramStatus {
   is_contributor: boolean;
   is_verified_contributor: boolean;
   is_content_manager: boolean;
+  /** Wider than the CM group — admins/superusers can decide too. */
+  can_review: boolean;
   contributions_today: number;
   /** null = unlimited (staff); 0 = cannot contribute */
   contribution_cap: number | null;

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, PenSquare } from "lucide-react";
 import {
-  adminUrl,
   ContributorProgramStatus,
   getContributorStatus,
 } from "@/lib/api";
@@ -12,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { BUTTON_OUTLINE, BUTTON_PRIMARY, CARD } from "@/lib/styles";
 
 /** Contributor entry point — one card, three states.
- *  Contributor: "Contribute" links to the admin workspace (their drafts).
+ *  Contributor: "Contribute" links to the in-app workspace (/contribute).
  *  Pending application: status note, no action.
  *  Everyone else: nudge toward the settings apply flow (that flow gates
  *  on profile completeness — no need to surface it here).
@@ -62,15 +61,10 @@ export function ContributorCard() {
         </p>
       </div>
       {isContributor ? (
-        <a
-          href={adminUrl("/admin/questions/question/")}
-          target="_blank"
-          rel="noreferrer"
-          className={BUTTON_PRIMARY}
-        >
+        <Link href="/contribute" className={BUTTON_PRIMARY}>
           Contribute
           <ArrowRight size={15} />
-        </a>
+        </Link>
       ) : pending ? null : (
         <Link href="/settings#contributor" className={BUTTON_OUTLINE}>
           Apply

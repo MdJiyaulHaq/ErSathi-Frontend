@@ -31,7 +31,6 @@ import { Skeleton } from "@/components/skeleton";
 import { Select } from "@/components/select";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
-  adminUrl,
   api,
   ApiError,
   applyForRole,
@@ -962,14 +961,13 @@ function Settings() {
                       )}
                     </div>
 
-                    {/* Approved → the workspace is admin (drafts live there) */}
+                    {/* Approved → in-app workspace: review queue for
+                        CMs, workspace link for contributors */}
                     {(contrib.is_contributor ||
                       contrib.is_verified_contributor ||
                       contrib.is_content_manager) && (
-                      <a
-                        href={adminUrl("/admin/questions/question/")}
-                        target="_blank"
-                        rel="noreferrer"
+                      <Link
+                        href="/contribute"
                         className={cn(
                           BUTTON_PRIMARY,
                           "h-11 gap-2 justify-self-start px-5 text-[15px]"
@@ -977,7 +975,7 @@ function Settings() {
                       >
                         <PenSquare size={16} />
                         Contribute
-                      </a>
+                      </Link>
                     )}
 
                     {/* contributor decision feedback */}
