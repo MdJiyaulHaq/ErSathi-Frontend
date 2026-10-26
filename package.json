@@ -7,11 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:ui": "node scripts/ui-smoke.mjs",
+    "test:ui": "npm run test:ui:all",
+    "test:ui:roles": "node scripts/ui-smoke-roles.mjs",
+    "test:ui:auth": "node scripts/ui-smoke-auth.mjs",
     "test:ui:practice": "node scripts/ui-smoke-practice.mjs",
     "test:ui:exam": "node scripts/ui-smoke-exam.mjs",
     "test:ui:contribute": "node scripts/ui-smoke-contribute.mjs",
-    "test:ui:all": "npm run test:ui && npm run test:ui:practice && npm run test:ui:exam && npm run test:ui:contribute"
+    "test:ui:all": "npm run test:ui:roles && npm run test:ui:auth && npm run test:ui:practice && npm run test:ui:exam && npm run test:ui:contribute"
   },
   "dependencies": {
     "clsx": "^2.1.1",
