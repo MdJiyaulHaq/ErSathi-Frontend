@@ -83,10 +83,13 @@ const hydrated = () =>
     const el = document.querySelector("form");
     return el && Object.keys(el).some((k) => k.startsWith("__react"));
   });
+// Unique per run — a fixed name works once, then every re-run hits
+// "username already taken" and never reaches the onboarding step.
+const regUser = `ui_reg_${Date.now().toString(36)}`;
 await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
 await hydrated();
 
-await rp.getByPlaceholder("pick a username").fill("ui_reg_new");
+await rp.getByPlaceholder("pick a username").fill(regUser);
 await rp.getByPlaceholder("you@example.com").fill("uir@reg.dev");
 await rp.getByPlaceholder("at least 8 characters").fill("Test1234!");
 await rp.getByPlaceholder("repeat it").fill("Different1!");
@@ -100,7 +103,7 @@ check(
 await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
 await hydrated();
 await rp.getByPlaceholder("pick a username").fill("shorty_pw");
-await rp.getByPlaceholder("you@example.com").fill("sp@reg.dev");
+await rp.getByPlaceholder("you@example.com").fill(`${regUser}@reg.dev`);
 // pressSequentially fires real key events — fill() can race the
 // controlled IconInput and leave stale state (native `required`
 // then blocks the submit with zero visible error).
@@ -137,7 +140,7 @@ check(
   "duplicate username → server error shown"
 );
 // valid → auto-login → step 2 onboarding
-await rp.getByPlaceholder("pick a username").fill("ui_reg_new");
+await rp.getByPlaceholder("pick a username").fill(regUser);
 await rp.getByRole("button", { name: "Create account" }).click();
 await rp.waitForTimeout(2500);
 check(
