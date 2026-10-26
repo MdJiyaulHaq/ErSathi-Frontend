@@ -12,7 +12,7 @@
  *
  * Run:  npm run test:ui:contribute
  * Needs: next dev on :3000, backend on :8000, users ui_admin
- * (privileged) + ui_student + test4, a chapter id 1.
+ * (privileged) + ui_student + test4, and a seeded chapter.
  */
 import { chromium } from "playwright";
 import { FE, shell, check, shot, summary, login } from "./_harness.mjs";
@@ -22,10 +22,11 @@ const makeQuestion = (text) =>
   parseInt(
     shell(
       `from questions.models import Question, AnswerOption; ` +
+        `from taxonomy.models import Chapter; ` +
         `from core.models import User; ` +
         `a=User.objects.get(username='test4'); ` +
         `q=Question.objects.create(text='${text}',question_type='mcq',` +
-        `chapter_id=1,marks=1,difficulty='easy',` +
+        `chapter=Chapter.objects.order_by('pk').first(),marks=1,difficulty='easy',` +
         `explanation='Queues insert at the rear.',created_by=a); ` +
         `[AnswerOption.objects.create(question=q,text=t,is_correct=c,` +
         `position=i+1) for i,(t,c) in enumerate(` +
@@ -55,6 +56,20 @@ try {
       `u=User.objects.get(username='ui_student'); ` +
       `u.role_applications.all().delete(); ` +
       `u.groups.clear(); u.is_staff=False; u.save()`
+  );
+  // Reviewer needs Content Managers membership + a StudentProfile —
+  // other suites clear groups in cleanup, and AuthGate redirects
+  // profile-less users to /onboarding. Set both rather than rely on
+  // leftovers.
+  shell(
+    `from core.models import User, StudentProfile; ` +
+      `from django.contrib.auth.models import Group; ` +
+      `from taxonomy.models import Program; ` +
+      `u=User.objects.get(username='ui_admin'); u.is_staff=True; u.save(); ` +
+      `Group.objects.get_or_create(name='Content Managers')[0].user_set.add(u); ` +
+      `StudentProfile.objects.get_or_create(user=u, defaults={` +
+      `'first_name':'UI','last_name':'Admin','university':'IOE Pulchowk',` +
+      `'program':Program.objects.order_by('pk').first()})`
   );
   qApprove = makeQuestion("Smoke: which DS gives FIFO order?");
   console.log("  question:", qApprove);

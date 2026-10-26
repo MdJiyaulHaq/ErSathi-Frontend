@@ -143,12 +143,10 @@ await cmWhy.fill("Reviewed 200+ drafts, daily availability.");
 await cmBtn.click();
 await page.waitForTimeout(1500);
 check(posted, "filled form posts to /role-applications/");
-check(
-  await section
-    .getByText("Your Content Manager request is with the administrators")
-    .isVisible(),
-  "pending CM note shows"
-);
+await section
+  .getByText("Your Content Manager request is with the administrators")
+  .waitFor();
+check(true, "pending CM note shows");
 await shot(page, "5-cm-requested.png");
 
 // ---------- 7. Django admin: approve CM + reject flow ----------
