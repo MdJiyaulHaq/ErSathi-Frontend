@@ -4,7 +4,7 @@
  * consumers keep `from "@/lib/api"`.
  */
 
-import { api } from "./client";
+import { api, type Paginated } from "./client";
 
 
 export interface ChapterProgress {
@@ -61,6 +61,16 @@ export interface PracticeSession {
   correct_count: number;
   started_at: string;
   completed_at: string | null;
+}
+
+/** Recent sittings, newest first (model ordering = -started_at). */
+export async function listPracticeSessions(
+  pageSize = 8
+): Promise<PracticeSession[]> {
+  const p = await api.get<Paginated<PracticeSession>>(
+    `/progress/practice-sessions/?page_size=${pageSize}`
+  );
+  return p.results;
 }
 
 export function createPracticeSession(payload: {

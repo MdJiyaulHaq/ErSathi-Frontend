@@ -6,6 +6,7 @@ import { PageContainer } from "@/components/page-container";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import type { StudentProfile } from "@/lib/api";
+import { SessionHistory } from "./session-history";
 
 function ModeCard({
   icon: Icon,
@@ -92,6 +93,7 @@ export function ModePicker({
           onClick={onByChapter}
         />
       </div>
+      <SessionHistory />
     </PageContainer>
   );
 }
