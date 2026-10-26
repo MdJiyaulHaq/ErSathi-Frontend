@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
+import { Avatar } from "@/components/avatar";
 import { ContributorCard } from "@/components/contributor-card";
 import { PageContainer } from "@/components/page-container";
 import {
@@ -312,18 +313,12 @@ function Dashboard() {
                     >
                       {i + 1}
                     </span>
-                    {row.avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={row.avatar_url}
-                        alt=""
-                        className="h-8 w-8 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[11px] font-semibold text-ink-secondary">
-                        {initialsOf(row.user_name)}
-                      </span>
-                    )}
+                    <Avatar
+                      src={row.avatar_url}
+                      initials={initialsOf(row.user_name)}
+                      className="h-8 w-8 shrink-0 rounded-full"
+                      fallbackClassName="bg-surface-raised text-[11px] font-semibold text-ink-secondary"
+                    />
                     <span
                       className={`flex-1 text-[15px] ${
                         you ? "font-semibold text-accent" : "font-medium"

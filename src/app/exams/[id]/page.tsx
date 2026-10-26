@@ -27,23 +27,13 @@ import {
   ExamAttempt,
   examQuestionCount,
   FeedbackMode,
+  firstError,
   getExam,
   listExamAttempts,
   startExam,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD_RAISED } from "@/lib/styles";
-
-/** First human-readable message out of a DRF error body. */
-function firstError(body: unknown): string {
-  if (body && typeof body === "object") {
-    for (const v of Object.values(body)) {
-      const m = Array.isArray(v) ? v[0] : v;
-      if (typeof m === "string") return m;
-    }
-  }
-  return "Something went wrong.";
-}
 
 const STATUS_LABEL: Record<ExamAttempt["status"], string> = {
   in_progress: "In progress",

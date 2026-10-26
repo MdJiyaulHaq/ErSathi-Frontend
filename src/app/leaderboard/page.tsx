@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Crown, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/avatar";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
@@ -151,30 +152,19 @@ function Leaderboard() {
                           className="absolute -top-3.5 left-1/2 -translate-x-1/2 -rotate-12 fill-gold-soft text-gold"
                         />
                       )}
-                      {row.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={row.avatar_url}
-                          alt=""
-                          className={cn(
-                            "shrink-0 rounded-full object-cover ring-2",
-                            RING[rank - 1],
-                            rank === 1 ? "h-16 w-16" : "h-12 w-12"
-                          )}
-                        />
-                      ) : (
-                        <span
-                          className={cn(
-                            "flex shrink-0 items-center justify-center rounded-full bg-surface-raised font-semibold text-ink-secondary ring-2",
-                            RING[rank - 1],
-                            rank === 1
-                              ? "h-16 w-16 text-[16px]"
-                              : "h-12 w-12 text-[13px]"
-                          )}
-                        >
-                          {initialsOf(row.user_name)}
-                        </span>
-                      )}
+                      <Avatar
+                        src={row.avatar_url}
+                        initials={initialsOf(row.user_name)}
+                        className={cn(
+                          "shrink-0 rounded-full ring-2",
+                          RING[rank - 1],
+                          rank === 1 ? "h-16 w-16" : "h-12 w-12"
+                        )}
+                        fallbackClassName={cn(
+                          "bg-surface-raised font-semibold text-ink-secondary",
+                          rank === 1 ? "text-[16px]" : "text-[13px]"
+                        )}
+                      />
                     </div>
                     <p
                       className={cn(
@@ -217,18 +207,12 @@ function Leaderboard() {
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-[13px] font-bold text-ink-secondary">
                         {i + 4}
                       </span>
-                      {row.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={row.avatar_url}
-                          alt=""
-                          className="h-8 w-8 shrink-0 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[11px] font-semibold text-ink-secondary">
-                          {initialsOf(row.user_name)}
-                        </span>
-                      )}
+                      <Avatar
+                        src={row.avatar_url}
+                        initials={initialsOf(row.user_name)}
+                        className="h-8 w-8 shrink-0 rounded-full"
+                        fallbackClassName="bg-surface-raised text-[11px] font-semibold text-ink-secondary"
+                      />
                       <span
                         className={cn(
                           "flex-1 truncate text-[15px] font-medium",

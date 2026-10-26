@@ -14,6 +14,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/avatar";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import { AuthGate, useAuth } from "@/components/auth-gate";
@@ -240,21 +241,15 @@ function Settings() {
               hint="How your name and details appear"
             >
               <div className="-mt-1 mb-4 flex items-center gap-4">
-                {profile?.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={profile.avatar}
-                    alt=""
-                    className="h-14 w-14 shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[17px] font-semibold text-accent">
-                    {initialsOf(
-                      user?.first_name || user?.username,
-                      user?.last_name
-                    )}
-                  </span>
-                )}
+                <Avatar
+                  src={profile?.avatar}
+                  initials={initialsOf(
+                    user?.first_name || user?.username,
+                    user?.last_name
+                  )}
+                  className="h-14 w-14 shrink-0 rounded-full"
+                  fallbackClassName="bg-accent-soft text-[17px] font-semibold text-accent"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium">
                     {user?.first_name || user?.username}

@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/avatar";
 import { ContributorCard } from "@/components/contributor-card";
 import { ProfileForm } from "@/components/profile-form";
 import { PageContainer } from "@/components/page-container";
@@ -132,18 +133,12 @@ function Profile() {
     <PageContainer>
       {/* Identity card */}
       <section className={cn(CARD, "flex items-center gap-4 p-6")}>
-        {profile?.avatar ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={profile.avatar}
-            alt=""
-            className="h-16 w-16 rounded-2xl object-cover"
-          />
-        ) : (
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-[22px] font-bold text-accent-text">
-            {initials}
-          </span>
-        )}
+        <Avatar
+          src={profile?.avatar}
+          initials={initials}
+          className="h-16 w-16 rounded-2xl"
+          fallbackClassName="bg-accent text-[22px] font-bold text-accent-text"
+        />
         <div className="min-w-0">
           <h1 className="truncate text-[22px] font-semibold tracking-tight">
             {fullName || user?.username}

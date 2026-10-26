@@ -4,7 +4,7 @@ import { CheckCircle2, CircleSlash, XCircle } from "lucide-react";
 import type { PaperQuestion } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD_RAISED } from "@/lib/styles";
-import { LETTERS } from "./helpers";
+import { LETTERS } from "@/lib/letters";
 
 /** One paper question — options selectable while unlocked; grading,
  *  marks and explanation render once the server reveals them. */

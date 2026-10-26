@@ -20,25 +20,15 @@ import {
   adminUrl,
   ApiError,
   ContributorProgramStatus,
+  firstError,
   getContributorStatus,
   listQuestions,
   Question,
   reviewQuestion,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { LETTERS } from "@/lib/letters";
 import { CARD } from "@/lib/styles";
-
-const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
-
-function firstError(body: unknown): string {
-  if (body && typeof body === "object") {
-    for (const v of Object.values(body as Record<string, unknown>)) {
-      if (Array.isArray(v) && v.length) return String(v[0]);
-      if (typeof v === "string") return v;
-    }
-  }
-  return "Couldn't record the decision — try again.";
-}
 
 /** Content Manager review queue — the in-app replacement for the
  *  admin approval workflow. Queue is FIFO; each item is a full
@@ -100,7 +90,12 @@ function Contribute() {
         .then(setStatus)
         .catch(() => {});
     } catch (e) {
-      setError(e instanceof ApiError ? firstError(e.body) : firstError(null));
+      setError(
+        firstError(
+          e instanceof ApiError ? e.body : null,
+          "Couldn't record the decision — try again."
+        )
+      );
     } finally {
       setBusy(false);
     }

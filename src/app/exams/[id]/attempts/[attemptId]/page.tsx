@@ -11,6 +11,7 @@ import { AuthGate } from "@/components/auth-gate";
 import {
   answerExamAttempt,
   ApiError,
+  firstError,
   getExam,
   getExamAttempt,
   submitExamAttempt,
@@ -24,7 +25,7 @@ import { AttemptHeader } from "./attempt-header";
 import { SlotNavigator } from "./slot-navigator";
 import { QuestionCard } from "./question-card";
 import { Results } from "./results";
-import { accrueSlotTime, firstError } from "./helpers";
+import { accrueSlotTime } from "./helpers";
 
 function AttemptRunner() {
   const { id: examId, attemptId } = useParams<{

@@ -6,7 +6,8 @@ import { BookmarkButton } from "@/components/bookmark-button";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import type { Question } from "@/lib/api";
-import { LETTERS, type Result, type Scope } from "./types";
+import { LETTERS } from "@/lib/letters";
+import type { Result, Scope } from "./types";
 
 /** Live session — header progress, question, options, submit/next. */
 export function QuestionCard({

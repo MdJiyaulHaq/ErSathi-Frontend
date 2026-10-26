@@ -51,6 +51,22 @@ export class ApiError extends Error {
   }
 }
 
+/** First human-readable message out of a DRF error body.
+ *  DRF returns `{field: [msgs]}` / `{detail: msg}` shapes — pull the
+ *  first string and let the caller pick the fallback. */
+export function firstError(
+  body: unknown,
+  fallback = "Something went wrong."
+): string {
+  if (body && typeof body === "object") {
+    for (const v of Object.values(body)) {
+      const m = Array.isArray(v) ? v[0] : v;
+      if (typeof m === "string") return m;
+    }
+  }
+  return fallback;
+}
+
 async function refreshAccessToken(): Promise<boolean> {
   const refresh = getRefreshToken();
   if (!refresh) return false;
