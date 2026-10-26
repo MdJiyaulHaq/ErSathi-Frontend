@@ -9,7 +9,10 @@ import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { AuthGate } from "@/components/auth-gate";
 import {
+  abandonPracticeSession,
   api,
+  createPracticeSession,
+  finishPracticeSession,
   getChapter,
   getMyProfile,
   getQuestion,
@@ -70,6 +73,10 @@ function Practice() {
   // click can pass the guard before the disabled render lands. The
   // backend has no unique constraint on attempts; the ref closes it.
   const submitLock = useRef(false);
+  // PracticeSession lifecycle — resolves to the session id, or null
+  // if creation failed (the sitting still runs sessionless). Ref not
+  // state: it's a payload token, never rendered.
+  const sessionPromiseRef = useRef<Promise<string | null> | null>(null);
   // Default to instant feedback if the profile is missing/not yet loaded.
   const instant = profile?.show_feedback_immediately ?? true;
 
@@ -83,7 +90,25 @@ function Practice() {
       .finally(() => setProfileLoaded(true));
   }, []);
 
+  /** Consume the pending session promise, then finish or abandon it.
+   *  Consumption makes this idempotent — a completed sitting can't
+   *  also be abandoned by a later exit. */
+  function endSession(abandon: boolean) {
+    const pending = sessionPromiseRef.current;
+    sessionPromiseRef.current = null;
+    if (!pending) return;
+    pending
+      .then((id) => {
+        if (!id) return;
+        return abandon
+          ? abandonPracticeSession(id)
+          : finishPracticeSession(id);
+      })
+      .catch(() => {});
+  }
+
   function startSession(nextScope: Scope) {
+    endSession(true); // starting a new sitting abandons the old one
     setScope(nextScope);
     setQuestions(null);
     setIndex(0);
@@ -97,7 +122,18 @@ function Practice() {
       count: profile?.practice_question_count ?? 10,
       ...nextScope,
     })
-      .then(setQuestions)
+      .then((qs) => {
+        setQuestions(qs);
+        // Create after the draw so question_count matches what was
+        // actually served — and no session exists for an empty draw.
+        if (qs.length === 0) return;
+        sessionPromiseRef.current = createPracticeSession({
+          chapter: nextScope.chapter,
+          question_count: qs.length,
+        })
+          .then((s) => s.id)
+          .catch(() => null);
+      })
       .catch(() => setQuestions([]));
   }
 
@@ -110,6 +146,7 @@ function Practice() {
       deepLink.current = `q:${questionParam}`;
       getQuestion(Number(questionParam))
         .then((question) => {
+          endSession(true); // a deep link supersedes any open sitting
           setScope({ label: "Bookmarked question" });
           setQuestions([question]);
           setIndex(0);
@@ -118,6 +155,12 @@ function Practice() {
           setScore({ correct: 0, answered: 0 });
           setHistory([]);
           setStage("session");
+          sessionPromiseRef.current = createPracticeSession({
+            chapter: question.chapter,
+            question_count: 1,
+          })
+            .then((s) => s.id)
+            .catch(() => null);
         })
         .catch(() => setStage("picker"));
       return;
@@ -170,18 +213,28 @@ function Practice() {
     if (q) askedAt.current = Date.now();
   }, [q]);
 
+  // Finishing fires once — endSession consumes the ref, so a later
+  // exit can't also abandon a completed sitting.
+  useEffect(() => {
+    if (done) endSession(false);
+  }, [done]);
+
   async function submit() {
     if (!q || selected === null || submitLock.current) return;
     submitLock.current = true;
     setSubmitting(true);
     setError(null);
     try {
+      // Await session creation so the attempt lands grouped — a fast
+      // first answer can't race ahead and orphan itself.
+      const sessionId = await sessionPromiseRef.current;
       const attempt = await api.post<QuestionAttempt>(
         "/progress/question-attempts/",
         {
           question: q.id,
           selected_answer: selected,
           time_taken: Math.round((Date.now() - askedAt.current) / 1000),
+          ...(sessionId ? { session: sessionId } : {}),
         }
       );
       setHistory((h) => [
@@ -226,6 +279,8 @@ function Practice() {
   }
 
   function backToPicker() {
+    // Mid-session exit → abandon; already-finished makes it a no-op.
+    endSession(true);
     setStage("picker");
     setQuestions(null);
     setIndex(0);

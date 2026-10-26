@@ -4,6 +4,8 @@
  * consumers keep `from "@/lib/api"`.
  */
 
+import { api } from "./client";
+
 
 export interface ChapterProgress {
   id: number;
@@ -39,4 +41,41 @@ export interface TodayProgress {
   remaining: number;
   goal_met: boolean;
   is_active: boolean;
+}
+
+export interface PracticeSession {
+  /** UUID primary key — sessions are the only non-int ids here. */
+  id: string;
+  user: number;
+  /** Scope snapshot — null means "any" (e.g. quick practice). */
+  chapter: number | null;
+  topic: number | null;
+  difficulty: string;
+  /** How many questions the sitting started with. */
+  question_count: number;
+  /** User's feedback-mode pref at start. */
+  feedback_immediately: boolean;
+  status: "in_progress" | "completed" | "abandoned";
+  /** Scorecard — derived from the linked attempts, never stored. */
+  answered_count: number;
+  correct_count: number;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export function createPracticeSession(payload: {
+  question_count: number;
+  chapter?: number;
+  topic?: number;
+  difficulty?: string;
+}): Promise<PracticeSession> {
+  return api.post("/progress/practice-sessions/", payload);
+}
+
+export function finishPracticeSession(id: string): Promise<PracticeSession> {
+  return api.post(`/progress/practice-sessions/${id}/finish/`);
+}
+
+export function abandonPracticeSession(id: string): Promise<PracticeSession> {
+  return api.post(`/progress/practice-sessions/${id}/abandon/`);
 }
