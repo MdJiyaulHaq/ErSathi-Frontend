@@ -148,9 +148,25 @@ const p = await ctx.newPage();
 p.setDefaultTimeout(15000);
 attach(p, errors, bad);
 await login(p, "ui_student");
-await p.goto(`${FE}/`, { waitUntil: "networkidle" });
+
+// Slow-network: the skeleton must render instead of default-value flash.
+await p.route("**/api/v1/**", async (route) => {
+  await new Promise((r) => setTimeout(r, 1500));
+  await route.continue().catch(() => {}); // aborted in-flight → already handled
+});
+await p.goto(`${FE}/`, { waitUntil: "domcontentloaded" });
+const skels = p.locator('div[class*="animate-pulse"]');
+await skels.first().waitFor();
+check(
+  (await skels.count()) >= 8,
+  `skeleton blocks render while API delayed (got ${await skels.count()})`
+);
+await shot(p, "home-skeleton");
+await p.unroute("**/api/v1/**");
+await p.waitForLoadState("networkidle");
 await p.waitForTimeout(1500);
 await shot(p, "home-desktop");
+check((await skels.count()) === 0, "skeleton replaced by real data");
 
 // greeting
 const h1 = (await p.locator("h1").first().textContent())?.trim() ?? "";

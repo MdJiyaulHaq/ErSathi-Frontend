@@ -15,6 +15,7 @@ import { AuthGate, useAuth } from "@/components/auth-gate";
 import { Avatar } from "@/components/avatar";
 import { ContributorCard } from "@/components/contributor-card";
 import { PageContainer } from "@/components/page-container";
+import { Skeleton } from "@/components/skeleton";
 import {
   api,
   ChapterProgress,
@@ -57,6 +58,58 @@ const COURSE_TILES = [
   "bg-gold-soft text-gold",
   "bg-warning-soft text-warning",
 ] as const;
+
+/** Loading placeholder mirroring the dashboard layout — shown until
+ *  the first data batch resolves instead of flashing default values. */
+function DashboardSkeleton() {
+  return (
+    <AppShell>
+      <PageContainer className="flex w-full flex-col gap-6">
+        {/* hero */}
+        <Skeleton className="h-44 rounded-3xl md:h-52" />
+
+        {/* stat tiles */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+
+        {/* contributor card */}
+        <Skeleton className="h-20 rounded-2xl" />
+
+        {/* daily goal */}
+        <section className={cn(CARD, "p-5")}>
+          <Skeleton className="h-5 w-28" />
+          <Skeleton className="mt-4 h-2.5 w-full rounded-full" />
+          <Skeleton className="mt-2 h-3.5 w-40" />
+        </section>
+
+        {/* continue learning + leaders */}
+        {[3, 2].map((rows, s) => (
+          <section key={s} className={cn(CARD, "p-5")}>
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <div className="mt-4 space-y-2">
+              {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className="flex items-center gap-3.5 px-3 py-2.5">
+                  <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                  <Skeleton className="h-3 w-10" />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </PageContainer>
+    </AppShell>
+  );
+}
 
 function Dashboard() {
   const user = useAuth();
@@ -147,6 +200,8 @@ function Dashboard() {
       tile: "bg-gold-soft text-gold",
     },
   ];
+
+  if (!data) return <DashboardSkeleton />;
 
   return (
     <AppShell>
