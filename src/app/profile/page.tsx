@@ -13,6 +13,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
 import { SummaryList } from "@/components/form-bits";
+import { Skeleton } from "@/components/skeleton";
 import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -44,6 +45,7 @@ function Profile() {
   const [xp, setXp] = useState<number | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [profileFailed, setProfileFailed] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
 
   useEffect(() => {
@@ -60,7 +62,7 @@ function Profile() {
       .catch(() => {});
     getMyProfile()
       .then(setProfile)
-      .catch(() => {});
+      .catch(() => setProfileFailed(true));
     api
       .get<Paginated<UserBadge>>(
         `/gamification/user-badges/?user=${user.id}&active=true`
@@ -96,6 +98,14 @@ function Profile() {
           className="h-16 w-16 rounded-2xl"
           fallbackClassName="bg-accent text-[22px] font-bold text-accent-text"
         />
+        {profile === null && !profileFailed ? (
+          // Loading — skeleton instead of flashing the raw username
+          // before the display name arrives.
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-7 w-44" />
+            <Skeleton className="mt-2 h-4 w-28" />
+          </div>
+        ) : (
         <div className="min-w-0">
           <h1 className="truncate text-[22px] font-semibold tracking-tight">
             {fullName || user?.username}
@@ -113,6 +123,7 @@ function Profile() {
             </p>
           )}
         </div>
+        )}
       </section>
 
       {/* Profile details — read-only; editing lives in
