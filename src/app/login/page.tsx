@@ -24,7 +24,18 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(username.trim(), password);
-      router.replace("/");
+      // Return to the page that bounced the user here — internal paths
+      // only ("//…", absolute URLs, or /login itself fall back to /) so
+      // ?next= can't be an open redirect or a fake "login failed" loop.
+      const next = new URLSearchParams(window.location.search).get("next");
+      const target =
+        next &&
+        next.startsWith("/") &&
+        !next.startsWith("//") &&
+        !next.startsWith("/login")
+          ? next
+          : "/";
+      router.replace(target);
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

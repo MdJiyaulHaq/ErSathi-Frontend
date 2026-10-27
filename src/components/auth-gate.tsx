@@ -21,8 +21,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
+    // Keep the attempted path so login can return the user to it.
+    const toLogin = () =>
+      router.replace(
+        `/login?next=${encodeURIComponent(
+          window.location.pathname + window.location.search
+        )}`
+      );
     if (!getAccessToken()) {
-      router.replace("/login");
+      toLogin();
       return;
     }
     getCurrentUser()
@@ -34,7 +41,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         }
         setUser(u);
       })
-      .catch(() => router.replace("/login"));
+      .catch(toLogin);
   }, [router]);
 
   if (!user) {
