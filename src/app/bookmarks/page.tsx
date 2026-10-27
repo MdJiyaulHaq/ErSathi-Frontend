@@ -14,15 +14,26 @@ import { CARD } from "@/lib/styles";
 
 const PAGE_SIZE = 10;
 
+// Keys are Django content-type model names — lowercase, no
+// underscores ("studymaterial", not "study_material").
 const MODEL_TILE: Record<string, string> = {
   question: "bg-accent-soft text-accent",
   chapter: "bg-mint-soft text-mint-text",
   exam: "bg-gold-soft text-gold",
-  study_material: "bg-warning-soft text-warning",
+  studymaterial: "bg-warning-soft text-warning",
+};
+
+const MODEL_LABEL: Record<string, string> = {
+  question: "Question",
+  chapter: "Chapter",
+  exam: "Exam",
+  studymaterial: "Study material",
+  comment: "Comment",
+  topic: "Topic",
 };
 
 function modelLabel(model: string) {
-  return model.replace(/_/g, " ");
+  return MODEL_LABEL[model] ?? model;
 }
 
 /** Where a bookmark leads — question deep-links into practice;
@@ -61,6 +72,8 @@ function Bookmarks() {
       setItems((prev) => [...(prev ?? []), ...p.results]);
       setPage((x) => x + 1);
       setHasMore(p.next !== null);
+    } catch {
+      // Page state untouched — button resets and can be retried.
     } finally {
       setLoadingMore(false);
     }
@@ -71,6 +84,9 @@ function Bookmarks() {
     try {
       await api.delete(`/bookmarks/${id}/`);
       setItems((prev) => prev?.filter((b) => b.id !== id) ?? prev);
+    } catch {
+      // Leave the row in place — the spinner stops and the user
+      // can try again. No silent unhandled rejection.
     } finally {
       setRemoving(null);
     }
