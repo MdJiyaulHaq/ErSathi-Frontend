@@ -11,7 +11,7 @@ import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
-import { AuthGate } from "@/components/auth-gate";
+import { AuthGate, useAuth } from "@/components/auth-gate";
 import {
   api,
   Paginated,
@@ -30,22 +30,28 @@ interface StudyGoal {
 const MILESTONES = [7, 30, 100, 365] as const;
 
 function Goals() {
+  const user = useAuth();
   const [today, setToday] = useState<TodayProgress | null>(null);
   const [streak, setStreak] = useState<Streak | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!user) return;
     Promise.all([
       api.get<TodayProgress>("/progress/study-goals/today/").catch(() => null),
       api
-        .get<Paginated<Streak>>("/gamification/streaks/")
+        // Self-scope — privileged users see the global list otherwise.
+        .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
         .then((p) => p.results[0] ?? null)
         .catch(() => null),
       api
-        .get<Paginated<StudyGoal>>("/progress/study-goals/")
+        // Critical: results[0] could be ANOTHER user's goal unscoped,
+        // and saveGoal would then PATCH it.
+        .get<Paginated<StudyGoal>>(`/progress/study-goals/?user=${user.id}`)
         .then((p) => p.results[0] ?? null)
         .catch(() => null),
     ]).then(([t, s, g]) => {
@@ -55,11 +61,12 @@ function Goals() {
       if (g) setTarget(String(g.daily_question_target));
       setLoading(false);
     });
-  }, []);
+  }, [user]);
 
   async function saveGoal() {
     const value = Math.max(1, Math.min(500, Number(target) || 20));
     setSaving(true);
+    setSaveFailed(false);
     try {
       const g = goal
         ? await api.patch<StudyGoal>(`/progress/study-goals/${goal.id}/`, {
@@ -74,6 +81,8 @@ function Goals() {
         .get<TodayProgress>("/progress/study-goals/today/")
         .catch(() => null);
       setToday(t);
+    } catch {
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }
@@ -167,6 +176,11 @@ function Goals() {
             Save
           </button>
         </div>
+        {saveFailed && (
+          <p className="mt-2 text-[13px] text-danger">
+            Couldn&apos;t save — check your connection and try again.
+          </p>
+        )}
       </section>
 
       {/* Streak milestones */}
