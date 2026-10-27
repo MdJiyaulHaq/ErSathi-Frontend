@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -43,23 +42,28 @@ function Profile() {
   const router = useRouter();
   const [streak, setStreak] = useState<Streak | null>(null);
   const [xp, setXp] = useState<number | null>(null);
-  const [badges, setBadges] = useState<UserBadge[]>([]);
+  const [statsReady, setStatsReady] = useState(false);
+  // null = loading; [] = loaded-empty (or fetch failure fallback)
+  const [badges, setBadges] = useState<UserBadge[] | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [profileFailed, setProfileFailed] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
 
   useEffect(() => {
     if (!user) return;
-    api
+    const streaks = api
       .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
       .then((p) => setStreak(p.results[0] ?? null))
       .catch(() => {});
-    api
+    const board = api
       .get<Paginated<LeaderboardRow>>(
         `/gamification/leaderboard/?period=all_time&user=${user.id}`
       )
       .then((p) => setXp(p.results[0]?.total_points ?? 0))
       .catch(() => {});
+    // Tiles swap in once both settle — failures land on the same
+    // "0" fallbacks the page already showed.
+    void Promise.all([streaks, board]).then(() => setStatsReady(true));
     getMyProfile()
       .then(setProfile)
       .catch(() => setProfileFailed(true));
@@ -68,7 +72,7 @@ function Profile() {
         `/gamification/user-badges/?user=${user.id}&active=true`
       )
       .then((p) => setBadges(p.results))
-      .catch(() => {});
+      .catch(() => setBadges([]));
   }, [user]);
 
   function signOut() {
@@ -133,32 +137,39 @@ function Profile() {
           <UserCog size={18} className="text-accent" />
           Profile details
         </h2>
-        <p className="mt-1 text-[13px] text-ink-secondary">
-          View-only — manage in{" "}
-          <Link
-            href="/settings#profile"
-            className="font-medium text-accent hover:text-accent-hover"
-          >
-            Settings
-          </Link>
-          .
-        </p>
         <div className="mt-4">
-          <SummaryList
-            rows={[
-              { label: "First name", value: profile?.first_name },
-              { label: "Last name", value: profile?.last_name },
-              { label: "University", value: profile?.university },
-              { label: "Phone", value: profile?.phone },
-              { label: "Date of birth", value: profile?.date_of_birth },
-              { label: "Bio", value: profile?.bio, wide: true },
-            ]}
-          />
+          {profile === null && !profileFailed ? (
+            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+            </div>
+          ) : (
+            <SummaryList
+              rows={[
+                { label: "First name", value: profile?.first_name },
+                { label: "Last name", value: profile?.last_name },
+                { label: "University", value: profile?.university },
+                { label: "Phone", value: profile?.phone },
+                { label: "Date of birth", value: profile?.date_of_birth },
+                { label: "Bio", value: profile?.bio, wide: true },
+              ]}
+            />
+          )}
         </div>
       </section>
 
       {/* Stats */}
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+        {!statsReady ? (
+          <>
+            <Skeleton className="h-[92px] rounded-2xl" />
+            <Skeleton className="h-[92px] rounded-2xl" />
+            <Skeleton className="col-span-2 h-[92px] rounded-2xl md:col-span-1" />
+          </>
+        ) : (
+          <>
         <div className="rounded-2xl bg-warning-soft p-4 shadow-card">
           <Flame size={20} className="text-warning" />
           <p className="mt-2.5 text-[22px] font-semibold tracking-tight">
@@ -184,6 +195,8 @@ function Profile() {
           </p>
           <p className="text-[12px] font-medium text-ink-secondary">Total XP</p>
         </div>
+          </>
+        )}
       </div>
       {/* Badges */}
       <section className={cn(CARD, "mt-4 p-6")}>
@@ -191,7 +204,12 @@ function Profile() {
           <Award size={18} className="text-gold" />
           Badges
         </h2>
-        {badges.length === 0 ? (
+        {badges === null ? (
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
+          </div>
+        ) : badges.length === 0 ? (
           <p className="mt-2 text-[13px] text-ink-secondary">
             No badges yet — they&apos;re earned through streaks and XP
             milestones.

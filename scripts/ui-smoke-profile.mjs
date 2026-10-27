@@ -69,8 +69,8 @@ check(
   "no Edit button or inputs — details are view-only"
 );
 check(
-  await p.getByRole("link", { name: "Settings" }).first().isVisible(),
-  "'manage in Settings' pointer links out"
+  !(await p.getByText(/manage in Settings/).count()),
+  "no 'manage in Settings' pointer — clean read-only section"
 );
 
 // Duplicated surfaces gone
@@ -108,6 +108,28 @@ check(
   res.url().includes(`user=${me}`),
   `streaks fetch self-scoped (?user=) — got ${res.url()}`
 );
+
+// ---------- 3b. slow network — skeletons, not false states --------------
+console.log("== slow network ==");
+await p.route(/gamification|student-profiles/, async (r) => {
+  await new Promise((s) => setTimeout(s, 1500));
+  // A delayed callback can outlive unroute — stale continues are noise.
+  await r.continue().catch(() => {});
+});
+await p.reload({ waitUntil: "domcontentloaded" });
+await p.waitForSelector('[class*="animate-pulse"]');
+check(true, "skeleton blocks render while data loads");
+check(
+  !(await p.getByText("No badges yet").isVisible().catch(() => false)),
+  "no premature 'No badges yet' empty state"
+);
+check(
+  !(await p.getByText("Not set").count()),
+  "no premature 'Not set' detail rows"
+);
+await p.unroute(/gamification|student-profiles/);
+await p.waitForSelector("text=Day streak");
+check(true, "content lands once fetches resolve");
 
 // ---------- 4. sign out -------------------------------------------------
 console.log("== sign out ==");
