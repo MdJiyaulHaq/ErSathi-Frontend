@@ -76,31 +76,36 @@ function Leaderboard() {
 
   async function loadMore() {
     if (!data) return;
+    const reqPeriod = period;
     setLoadingMore(true);
     try {
       const p = await api.get<Paginated<LeaderboardRow>>(
-        `/gamification/leaderboard/?period=${period}&page_size=${FETCH_SIZE}&page=${data.page + 1}`
+        `/gamification/leaderboard/?period=${reqPeriod}&page_size=${FETCH_SIZE}&page=${data.page + 1}`
       );
-      setData(
-        (d) =>
-          d && {
-            ...d,
-            rows: [...d.rows, ...p.results],
-            page: d.page + 1,
-            hasMore: p.next !== null,
-          }
+      // Merge only if the period didn't switch while this fetched —
+      // otherwise stale-period rows would corrupt the fresh list.
+      setData((d) =>
+        d && d.period === reqPeriod
+          ? {
+              ...d,
+              rows: [...d.rows, ...p.results],
+              page: d.page + 1,
+              hasMore: p.next !== null,
+            }
+          : d
       );
+    } catch {
+      // Button resets; next click retries the same page.
     } finally {
       setLoadingMore(false);
     }
   }
 
   const rows = data && data.period === period ? data.rows : null;
-  // Top 3 leave the list for the podium; rendered 2nd–1st–3rd left→right.
+  // Top 3 leave the list for the podium; rendered 2nd–1st–3rd
+  // left→right. Slots are positional — missing ranks render as
+  // empty cells so a partial podium still centers the gold.
   const podium = rows ? rows.slice(0, 3) : [];
-  const podiumOrder = [podium[1], podium[0], podium[2]].filter(
-    (r): r is LeaderboardRow => r !== undefined
-  );
   const rest = rows ? rows.slice(3) : [];
 
   return (
@@ -137,8 +142,10 @@ function Leaderboard() {
           <>
             {/* Podium — top 3, silver left / gold center / bronze right */}
             <div className="grid grid-cols-3 items-end gap-3 px-6 pb-0 pt-6">
-              {podiumOrder.map((row) => {
-                const rank = podium.indexOf(row) + 1;
+              {[1, 0, 2].map((slot) => {
+                const row = podium[slot];
+                if (!row) return <div key={`empty-${slot}`} />;
+                const rank = slot + 1;
                 const you = row.user === user?.id;
                 return (
                   <div
@@ -231,7 +238,9 @@ function Leaderboard() {
             )}
           </>
         )}
-        {data?.hasMore && (
+        {/* Gate on rows, not data — a stale period's hasMore must
+            not show (or fire) while the new period is loading. */}
+        {rows !== null && data?.hasMore && (
           <div className="flex justify-center border-t border-line px-5 py-3">
             <LoadMoreButton loading={loadingMore} onClick={loadMore} />
           </div>
