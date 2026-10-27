@@ -1,21 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Award,
-  CheckCircle2,
   Flame,
-  Loader2,
   LogOut,
-  Target,
   UserCog,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
-import { ContributorCard } from "@/components/contributor-card";
-import { ProfileForm } from "@/components/profile-form";
+import { SummaryList } from "@/components/form-bits";
 import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -32,13 +29,6 @@ import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 
-interface StudyGoal {
-  id: number;
-  user: number;
-  daily_question_target: number;
-  is_active: boolean;
-}
-
 interface UserBadge {
   id: number;
   badge_name: string;
@@ -52,18 +42,14 @@ function Profile() {
   const router = useRouter();
   const [streak, setStreak] = useState<Streak | null>(null);
   const [xp, setXp] = useState<number | null>(null);
-  const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
-  const [target, setTarget] = useState("20");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     api
-      .get<Paginated<Streak>>("/gamification/streaks/")
+      .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
       .then((p) => setStreak(p.results[0] ?? null))
       .catch(() => {});
     api
@@ -71,14 +57,6 @@ function Profile() {
         `/gamification/leaderboard/?period=all_time&user=${user.id}`
       )
       .then((p) => setXp(p.results[0]?.total_points ?? 0))
-      .catch(() => {});
-    api
-      .get<Paginated<StudyGoal>>("/progress/study-goals/")
-      .then((p) => {
-        const g = p.results.find((g) => g.user === user.id) ?? null;
-        setGoal(g);
-        if (g) setTarget(String(g.daily_question_target));
-      })
       .catch(() => {});
     getMyProfile()
       .then(setProfile)
@@ -90,27 +68,6 @@ function Profile() {
       .then((p) => setBadges(p.results))
       .catch(() => {});
   }, [user]);
-
-  async function saveGoal() {
-    const value = Math.max(1, Math.min(500, Number(target) || 20));
-    setSaving(true);
-    setSaved(false);
-    try {
-      const g = goal
-        ? await api.patch<StudyGoal>(`/progress/study-goals/${goal.id}/`, {
-            daily_question_target: value,
-          })
-        : await api.post<StudyGoal>("/progress/study-goals/", {
-            daily_question_target: value,
-          });
-      setGoal(g);
-      setTarget(String(g.daily_question_target));
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
-    } finally {
-      setSaving(false);
-    }
-  }
 
   function signOut() {
     clearTokens();
@@ -158,23 +115,33 @@ function Profile() {
         </div>
       </section>
 
-      {/* Profile details — collapsible editor shared with settings;
-          required fields gate contributor applications, the rest is
-          optional personal info. */}
+      {/* Profile details — read-only; editing lives in
+          Settings → Account (one source of truth). */}
       <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
           <UserCog size={18} className="text-accent" />
           Profile details
         </h2>
         <p className="mt-1 text-[13px] text-ink-secondary">
-          Name, university, and phone are required for contributors —
-          bio and birthday are optional.
+          View-only — manage in{" "}
+          <Link
+            href="/settings#profile"
+            className="font-medium text-accent hover:text-accent-hover"
+          >
+            Settings
+          </Link>
+          .
         </p>
         <div className="mt-4">
-          <ProfileForm
-            profile={profile}
-            onSaved={setProfile}
-            collapsible
+          <SummaryList
+            rows={[
+              { label: "First name", value: profile?.first_name },
+              { label: "Last name", value: profile?.last_name },
+              { label: "University", value: profile?.university },
+              { label: "Phone", value: profile?.phone },
+              { label: "Date of birth", value: profile?.date_of_birth },
+              { label: "Bio", value: profile?.bio, wide: true },
+            ]}
           />
         </div>
       </section>
@@ -249,48 +216,6 @@ function Profile() {
           </ul>
         )}
       </section>
-
-      {/* Daily goal editor */}
-      <section className={cn(CARD, "mt-4 p-6")}>
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
-          <Target size={18} className="text-accent" />
-          Daily question goal
-        </h2>
-        <p className="mt-1 text-[13px] text-ink-secondary">
-          How many questions do you want to answer each day?
-        </p>
-        <div className="mt-4 flex items-center gap-3">
-          <input
-            type="number"
-            min={1}
-            max={500}
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            className="h-11 w-28 rounded-xl border border-line bg-background px-3 text-[15px] font-medium text-ink outline-none transition-colors focus:border-accent"
-          />
-          <button
-            onClick={saveGoal}
-            disabled={saving}
-            className={cn(
-              "flex h-11 items-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition-colors",
-              saved
-                ? "bg-mint text-white"
-                : "bg-accent text-accent-text hover:bg-accent-hover",
-              saving && "opacity-60"
-            )}
-          >
-            {saving ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : saved ? (
-              <CheckCircle2 size={16} />
-            ) : null}
-            {saved ? "Saved" : "Save"}
-          </button>
-        </div>
-      </section>
-
-      {/* Contributor workspace entry */}
-      <ContributorCard />
 
       {/* Sign out */}
       <button

@@ -97,13 +97,13 @@ function CountrySelect({
 
 /** Editable profile fields — the required identity four plus the
  *  optional bio and date of birth. Self-contained: saves via
- *  updateMyProfile, reports back through onSaved. One source of
- *  truth for settings/#profile and the /profile page.
+ *  updateMyProfile, reports back through onSaved. Single source of
+ *  truth for profile editing — Settings → Account.
  *
- *  collapsible: /profile renders a read-only summary behind an
+ *  collapsible: settings renders a read-only summary behind an
  *  "Edit Profile" toggle; the submit reads "Update Profile" and a
- *  successful save folds back to the summary. Settings passes
- *  nothing and gets the always-open form.
+ *  successful save folds back to the summary. /profile shows the
+ *  same summary via SummaryList, read-only.
  *
  *  Split in two: ProfileForm owns save+note+editing state; Fields
  *  remounts (via key) when saved values change, so inputs lazy-init
@@ -177,8 +177,8 @@ export function ProfileForm({
       ].join("|")
     : "no-profile";
 
-  // Non-collapsible (settings, incomplete profiles) — always-open
-  // form; note still lives above it.
+  // Non-collapsible (incomplete profiles) — always-open form;
+  // note still lives above it.
   if (!collapsible) {
     return (
       <div>
