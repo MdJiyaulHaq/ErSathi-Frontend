@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GraduationCap, Loader2 } from "lucide-react";
 import { getAccessToken, getCurrentUser, logout } from "@/lib/api";
+import { nextTarget } from "@/lib/nav";
 import { ProgramPicker } from "@/components/program-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -15,17 +16,31 @@ export default function OnboardingPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    // Same contract as AuthGate — keep the attempted path for login.
+    const toLogin = () => {
+      if (cancelled) return;
+      router.replace(
+        `/login?next=${encodeURIComponent(
+          window.location.pathname + window.location.search
+        )}`
+      );
+    };
     if (!getAccessToken()) {
-      router.replace("/login");
+      toLogin();
       return;
     }
-    // Already onboarded? Nothing to do here.
+    // Already onboarded? Continue to wherever they were headed.
     getCurrentUser()
       .then((u) => {
+        if (cancelled) return; // navigated away (e.g. picker done)
         if (u.needs_onboarding) setReady(true);
-        else router.replace("/");
+        else router.replace(nextTarget());
       })
-      .catch(() => router.replace("/login"));
+      .catch(toLogin);
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   if (!ready) {
@@ -54,7 +69,7 @@ export default function OnboardingPage() {
             pick them to unlock the app.
           </p>
         </div>
-        <ProgramPicker onDone={() => router.replace("/")} />
+        <ProgramPicker onDone={() => router.replace(nextTarget())} />
         <button
           type="button"
           onClick={() => {

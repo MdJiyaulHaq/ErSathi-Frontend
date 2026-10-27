@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AtSign, GraduationCap, Loader2, Lock, User } from "lucide-react";
 import { ApiError, login, register } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { safeNextPath } from "@/lib/nav";
+import { nextTarget } from "@/lib/nav";
 import { CARD } from "@/lib/styles";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProgramPicker } from "@/components/program-picker";
@@ -150,13 +150,8 @@ export default function RegisterPage() {
 
         {step === 2 && (
           <ProgramPicker
-            onDone={() => {
-              // Same ?next= contract as login — internal paths only.
-              const next = new URLSearchParams(
-                window.location.search
-              ).get("next");
-              router.replace(safeNextPath(next) ?? "/");
-            }}
+            // Same ?next= contract as login — internal paths only.
+            onDone={() => router.replace(nextTarget())}
           />
         )}
 

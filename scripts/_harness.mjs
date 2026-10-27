@@ -45,6 +45,22 @@ export const summary = () =>
 export const shot = (p, name) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 4000 }).catch(() => {});
 
+/** Sign in WITHOUT the login UI — seeds a fresh JWT into localStorage
+ *  before the app loads. For fixture users whose states the login
+ *  helper can't reach (e.g. needs_onboarding accounts). */
+export const seedSession = async (page, username, password = "Test1234!") => {
+  const res = await fetch(`${BE}/api/v1/auth/jwt/create/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const { access, refresh } = await res.json();
+  await page.addInitScript(([a, r]) => {
+    localStorage.setItem("ersathi.access", a);
+    localStorage.setItem("ersathi.refresh", r);
+  }, [access, refresh]);
+};
+
 /** React hydration gate — a pre-hydration fill or click can lose to
  *  React wiping DOM state (native form GET submit, cleared inputs).
  *  React attaches keys starting with "__react" to bound DOM nodes. */

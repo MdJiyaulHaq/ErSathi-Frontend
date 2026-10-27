@@ -21,27 +21,39 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     // Keep the attempted path so login can return the user to it.
-    const toLogin = () =>
+    const toLogin = () => {
+      if (cancelled) return;
       router.replace(
         `/login?next=${encodeURIComponent(
           window.location.pathname + window.location.search
         )}`
       );
+    };
     if (!getAccessToken()) {
       toLogin();
       return;
     }
     getCurrentUser()
       .then((u) => {
+        if (cancelled) return; // unmounted — never redirect stale
         if (u.needs_onboarding) {
           // Incomplete account — must pick a field/program first.
-          router.replace("/onboarding");
+          // Carry the attempted path so onboarding returns them to it.
+          router.replace(
+            `/onboarding?next=${encodeURIComponent(
+              window.location.pathname + window.location.search
+            )}`
+          );
           return;
         }
         setUser(u);
       })
       .catch(toLogin);
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   if (!user) {

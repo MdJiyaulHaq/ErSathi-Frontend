@@ -6,7 +6,7 @@ import { useState } from "react";
 import { GraduationCap, Loader2, Lock, User } from "lucide-react";
 import { ApiError, login } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { safeNextPath } from "@/lib/nav";
+import { nextTarget, safeNextPath } from "@/lib/nav";
 import { IconInput } from "@/components/icon-input";
 import { GoogleSignInButton } from "@/components/google-signin-button";
 import { CARD } from "@/lib/styles";
@@ -25,10 +25,9 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(username.trim(), password);
-      // Return to the page that bounced the user here — safeNextPath
-      // keeps internal paths only (no open redirect / login self-loop).
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(safeNextPath(next) ?? "/");
+      // Return to the page that bounced the user here — nextTarget()
+      // sanitizes ?next= (internal only) and defaults to /.
+      router.replace(nextTarget());
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
