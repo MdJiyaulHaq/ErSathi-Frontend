@@ -33,6 +33,9 @@ const examId = shell(
     `'opens_at':timezone.now()-timedelta(days=1),` +
     `'closes_at':timezone.now()+timedelta(days=1),` +
     `'created_by':User.objects.filter(is_superuser=True).first()}); ` +
+    `e.opens_at=timezone.now()-timedelta(days=1); ` +
+    `e.closes_at=timezone.now()+timedelta(days=1); ` +
+    `e.save(update_fields=['opens_at','closes_at']); ` +
     `e.attempts.filter(user__username='ui_student').delete(); ` +
     `s,_=e.sections.get_or_create(position=0, defaults={` +
     `'title':'Part A','kind':'fixed','shuffle_questions':False}); ` +

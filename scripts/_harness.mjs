@@ -56,3 +56,42 @@ export const login = async (page, username, password = "Test1234!") => {
     timeout: 20000,
   });
 };
+
+/** JWT access token for a dev user via the real auth endpoint —
+ *  the backbone of "rendered value vs API truth" checks. */
+export const apiLogin = async (username, password = "Test1234!") =>
+  (
+    await (
+      await fetch(`${BE}/api/v1/auth/jwt/create/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      })
+    ).json()
+  ).access;
+
+/** Authenticated GET → parsed body, or null on any non-2xx —
+ *  mirrors the client library's null-on-failure semantics. */
+export const apiGet = (access, path) =>
+  fetch(`${BE}/api/v1${path}`, {
+    headers: { Authorization: `Bearer ${access}` },
+  }).then((r) => (r.ok ? r.json() : null));
+
+/** Attach console/pageerror + network-failure collectors to a page.
+ *  errors: console error + uncaught pageerror strings.
+ *  bad: ≥400 responses and genuine request failures. Aborted requests
+ *  are ignored — navigating away cancels in-flight fetches (RSC
+ *  prefetch etc.), which is the browser working as designed. */
+export const attach = (page, errors, bad) => {
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on(
+    "response",
+    (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.url()}`)
+  );
+  page.on("requestfailed", (r) => {
+    const reason = r.failure()?.errorText ?? "";
+    if (!reason.includes("ERR_ABORTED"))
+      bad.push(`failed ${r.url()} (${reason})`);
+  });
+};

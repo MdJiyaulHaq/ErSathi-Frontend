@@ -69,7 +69,7 @@ function Dashboard() {
       const [streaks, today, allTime, weekly, courses, me] =
         await Promise.all([
           api
-            .get<Paginated<Streak>>("/gamification/streaks/")
+            .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
             .catch(() => null),
           api
             .get<TodayProgress>("/progress/study-goals/today/")
@@ -81,12 +81,12 @@ function Dashboard() {
             .catch(() => null),
           api
             .get<Paginated<LeaderboardRow>>(
-              "/gamification/leaderboard/?period=weekly"
+              "/gamification/leaderboard/?period=weekly&page_size=500"
             )
             .catch(() => null),
           api
             .get<Paginated<ChapterProgress>>(
-              "/progress/chapter-progress/?ordering=-last_accessed"
+              `/progress/chapter-progress/?ordering=-last_accessed&user=${user.id}&page_size=500`
             )
             .catch(() => null),
           getMyProfile().catch(() => null),
