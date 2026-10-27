@@ -45,6 +45,15 @@ export const summary = () =>
 export const shot = (p, name) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 4000 }).catch(() => {});
 
+/** React hydration gate — a pre-hydration fill or click can lose to
+ *  React wiping DOM state (native form GET submit, cleared inputs).
+ *  React attaches keys starting with "__react" to bound DOM nodes. */
+export const hydrated = (p, selector = "form") =>
+  p.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return el && Object.keys(el).some((k) => k.startsWith("__react"));
+  }, selector);
+
 /** Sign in through the real login form. The dev fixture users all
  *  share one password — safe for local smoke runs only. */
 export const login = async (page, username, password = "Test1234!") => {

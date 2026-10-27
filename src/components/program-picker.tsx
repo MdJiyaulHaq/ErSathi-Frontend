@@ -13,12 +13,15 @@ import {
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import { Select } from "@/components/select";
+import { Skeleton } from "@/components/skeleton";
 
 /** Field → program picker + profile creation. Shared by the register
  *  wizard's step 2 and the standalone /onboarding funnel for accounts
  *  that never picked (needs_onboarding). */
 export function ProgramPicker({ onDone }: { onDone: () => void }) {
-  const [fields, setFields] = useState<StudyField[]>([]);
+  // null = still loading, [] = fetch failed — an empty array is a
+  // visible failure state, not a silent one.
+  const [fields, setFields] = useState<StudyField[] | null>(null);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [fieldId, setFieldId] = useState<number | null>(null);
   const [programId, setProgramId] = useState<number | null>(null);
@@ -70,35 +73,46 @@ export function ProgramPicker({ onDone }: { onDone: () => void }) {
         Field of study
       </p>
       <div className="mt-2 grid grid-cols-2 gap-3">
-        {fields.map((f) => {
-          const Icon =
-            f.name === "Medical"
-              ? Stethoscope
-              : f.name === "Engineering"
-                ? BookOpen
-                : GraduationCap;
-          const active = fieldId === f.id;
-          return (
-            <button
-              type="button"
-              key={f.id}
-              onClick={() => {
-                setFieldId(f.id);
-                setProgramId(null);
-                setPrograms([]);
-              }}
-              aria-pressed={active}
-              className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-[14px] font-medium transition-colors ${
-                active
-                  ? "border-accent bg-accent-soft text-accent"
-                  : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-              }`}
-            >
-              <Icon size={22} />
-              {f.name}
-            </button>
-          );
-        })}
+        {fields === null ? (
+          <>
+            <Skeleton className="h-[76px] rounded-xl" />
+            <Skeleton className="h-[76px] rounded-xl" />
+          </>
+        ) : fields.length === 0 ? (
+          <p className="col-span-2 py-4 text-center text-[13px] text-ink-secondary">
+            Could not load fields — check your connection and reload.
+          </p>
+        ) : (
+          fields.map((f) => {
+            const Icon =
+              f.name === "Medical"
+                ? Stethoscope
+                : f.name === "Engineering"
+                  ? BookOpen
+                  : GraduationCap;
+            const active = fieldId === f.id;
+            return (
+              <button
+                type="button"
+                key={f.id}
+                onClick={() => {
+                  setFieldId(f.id);
+                  setProgramId(null);
+                  setPrograms([]);
+                }}
+                aria-pressed={active}
+                className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-[14px] font-medium transition-colors ${
+                  active
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
+                }`}
+              >
+                <Icon size={22} />
+                {f.name}
+              </button>
+            );
+          })
+        )}
       </div>
 
       {fieldId !== null && (

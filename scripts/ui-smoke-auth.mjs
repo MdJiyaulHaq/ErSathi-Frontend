@@ -5,7 +5,7 @@
  * Requires backend (8000), frontend (3000), and the seeded ui_* users.
  */
 import { chromium } from "playwright";
-import { FE, check, shot, summary } from "./_harness.mjs";
+import { FE, check, shot, summary, hydrated } from "./_harness.mjs";
 
 const browser = await chromium.launch();
 
@@ -75,19 +75,11 @@ console.log("== register ==");
 const regCtx = await browser.newContext();
 const rp = await regCtx.newPage();
 rp.setDefaultTimeout(20000);
-// Wait for React hydration — a pre-hydration click submits the form
-// natively (GET reload) and silently clears everything. React
-// attaches __reactFiber*/__reactProps* keys to DOM nodes once bound.
-const hydrated = () =>
-  rp.waitForFunction(() => {
-    const el = document.querySelector("form");
-    return el && Object.keys(el).some((k) => k.startsWith("__react"));
-  });
 // Unique per run — a fixed name works once, then every re-run hits
 // "username already taken" and never reaches the onboarding step.
 const regUser = `ui_reg_${Date.now().toString(36)}`;
 await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
-await hydrated();
+await hydrated(rp);
 
 await rp.getByPlaceholder("pick a username").fill(regUser);
 await rp.getByPlaceholder("you@example.com").fill("uir@reg.dev");
@@ -101,7 +93,7 @@ check(
 );
 // Fresh page for a deterministic short-password case.
 await rp.goto(`${FE}/register`, { waitUntil: "networkidle" });
-await hydrated();
+await hydrated(rp);
 await rp.getByPlaceholder("pick a username").fill("shorty_pw");
 await rp.getByPlaceholder("you@example.com").fill(`${regUser}@reg.dev`);
 // pressSequentially fires real key events — fill() can race the

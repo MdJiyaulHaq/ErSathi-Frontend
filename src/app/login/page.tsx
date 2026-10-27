@@ -6,6 +6,7 @@ import { useState } from "react";
 import { GraduationCap, Loader2, Lock, User } from "lucide-react";
 import { ApiError, login } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { safeNextPath } from "@/lib/nav";
 import { IconInput } from "@/components/icon-input";
 import { GoogleSignInButton } from "@/components/google-signin-button";
 import { CARD } from "@/lib/styles";
@@ -24,18 +25,10 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(username.trim(), password);
-      // Return to the page that bounced the user here — internal paths
-      // only ("//…", absolute URLs, or /login itself fall back to /) so
-      // ?next= can't be an open redirect or a fake "login failed" loop.
+      // Return to the page that bounced the user here — safeNextPath
+      // keeps internal paths only (no open redirect / login self-loop).
       const next = new URLSearchParams(window.location.search).get("next");
-      const target =
-        next &&
-        next.startsWith("/") &&
-        !next.startsWith("//") &&
-        !next.startsWith("/login")
-          ? next
-          : "/";
-      router.replace(target);
+      router.replace(safeNextPath(next) ?? "/");
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
@@ -123,6 +116,17 @@ export default function LoginPage() {
           Don&apos;t have an account?{" "}
           <Link
             href="/register"
+            onClick={(e) => {
+              // Carry a valid ?next= through to register — read at click
+              // time: no state/effect needed and SSR markup is identical.
+              const next = safeNextPath(
+                new URLSearchParams(window.location.search).get("next")
+              );
+              if (next) {
+                e.preventDefault();
+                router.push(`/register?next=${encodeURIComponent(next)}`);
+              }
+            }}
             className="font-medium text-accent hover:text-accent-hover"
           >
             Create one
