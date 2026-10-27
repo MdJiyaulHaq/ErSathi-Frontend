@@ -23,7 +23,7 @@ import {
   Paginated,
   Streak,
   StudentProfile,
-  clearTokens,
+  logout,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
@@ -76,7 +76,7 @@ function Profile() {
   }, [user]);
 
   function signOut() {
-    clearTokens();
+    logout();
     router.replace("/login");
   }
 
