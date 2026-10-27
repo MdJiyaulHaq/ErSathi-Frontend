@@ -54,7 +54,7 @@ export function QuestionCard({
           {/* Answers already posted server-side — leaving just exits the UI. */}
           <button
             onClick={onExit}
-            className="text-ink-tertiary transition-colors hover:text-ink"
+            className="rounded-lg border border-danger/50 px-2.5 py-1 text-danger transition-colors hover:bg-danger-soft"
           >
             Exit
           </button>
