@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
-import {
-  getChapter,
-  listPracticeSessions,
-  type PracticeSession,
-} from "@/lib/api";
+import { listPracticeSessions, type PracticeSession } from "@/lib/api";
 import { LoadMoreButton } from "@/components/load-more";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
@@ -34,7 +30,6 @@ const STATUS_TILE: Record<PracticeSession["status"], string> = {
  *  picker stage, so a finished session appears on return. */
 export function SessionHistory() {
   const [sessions, setSessions] = useState<PracticeSession[] | null>(null);
-  const [chapterNames, setChapterNames] = useState<Record<number, string>>({});
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -62,34 +57,12 @@ export function SessionHistory() {
     }
   }
 
-  // Sessions store only the chapter id — resolve titles once per
-  // unique chapter (small list, so at most a handful of lookups).
-  useEffect(() => {
-    const ids = new Set(
-      (sessions ?? [])
-        .map((s) => s.chapter)
-        .filter((c): c is number => c !== null)
-    );
-    for (const id of ids) {
-      if (chapterNames[id]) continue;
-      getChapter(id)
-        .then((c) =>
-          setChapterNames((m) => ({
-            ...m,
-            [id]: `Chapter ${c.chapter_number}: ${c.title}`,
-          }))
-        )
-        .catch(() => {});
-    }
-  }, [sessions, chapterNames]);
-
   if (!sessions?.length) return null;
 
+  /** Scope labels come resolved from the API (subject_name /
+   *  chapter_label) — display code just picks the most specific one. */
   function scopeLabel(s: PracticeSession): string {
-    if (s.chapter !== null) {
-      return chapterNames[s.chapter] ?? "Chapter practice";
-    }
-    return "Quick practice";
+    return s.chapter_label ?? s.subject_name ?? "Quick practice";
   }
 
   return (

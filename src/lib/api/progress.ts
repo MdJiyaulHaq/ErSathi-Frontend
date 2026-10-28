@@ -48,8 +48,12 @@ export interface PracticeSession {
   id: string;
   user: number;
   /** Scope snapshot — null means "any" (e.g. quick practice). */
+  subject: number | null;
   chapter: number | null;
   topic: number | null;
+  /** Server-resolved display labels — null when unscoped. */
+  subject_name: string | null;
+  chapter_label: string | null;
   difficulty: string;
   /** How many questions the sitting started with. */
   question_count: number;
@@ -76,6 +80,7 @@ export function listPracticeSessions(
 
 export function createPracticeSession(payload: {
   question_count: number;
+  subject?: number;
   chapter?: number;
   topic?: number;
   difficulty?: string;

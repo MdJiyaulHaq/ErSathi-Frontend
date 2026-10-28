@@ -129,6 +129,7 @@ function Practice() {
         // actually served — and no session exists for an empty draw.
         if (qs.length === 0) return;
         sessionPromiseRef.current = createPracticeSession({
+          subject: nextScope.subject,
           chapter: nextScope.chapter,
           question_count: qs.length,
         })
