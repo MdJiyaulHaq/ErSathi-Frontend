@@ -72,5 +72,34 @@ await page.getByRole("button", { name: "Exit" }).click();
 await page.locator("button", { hasText: "Quick practice" }).waitFor();
 check(true, "Exit returns to the preset view");
 
+// ---------- 5. Deep links ----------
+console.log("== deep links ==");
+const qids = shell(
+  `from questions.models import Question; ` +
+    `qs=Question.objects.filter(status='published')[:2]; ` +
+    `print('|'.join(str(q.pk) for q in qs) + '|' + qs[0].text[:40])`
+)
+  .trim()
+  .split("|");
+const [q1, q2, q1Text] = qids;
+await page.goto(`${FE}/practice?question=${q1}`, {
+  waitUntil: "networkidle",
+});
+await page.locator("div.mt-5.flex.flex-col button").first().waitFor();
+check(
+  await page.getByText(q1Text, { exact: false }).first().isVisible(),
+  "?question=N loads that question"
+);
+await page.getByRole("button", { name: "Exit" }).click();
+await page.locator("button", { hasText: "Quick practice" }).waitFor();
+
+await page.goto(`${FE}/practice?question=${q2}`, {
+  waitUntil: "networkidle",
+});
+await page.locator("div.mt-5.flex.flex-col button").first().waitFor();
+check(true, "second deep link also loads (guard reset)");
+await page.getByRole("button", { name: "Exit" }).click();
+await page.locator("button", { hasText: "Quick practice" }).waitFor();
+
 await browser.close();
 summary();

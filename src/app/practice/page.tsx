@@ -109,6 +109,7 @@ function Practice() {
 
   function startSession(nextScope: Scope) {
     endSession(true); // starting a new sitting abandons the old one
+    deepLink.current = null; // a manual start supersedes pending deep links
     setScope(nextScope);
     setQuestions(null);
     setIndex(0);
@@ -138,14 +139,18 @@ function Practice() {
   }
 
   // Deep links: ?question=N reviews one question (bookmark click-through);
-  // ?chapter=N jumps straight into a chapter session.
+  // ?chapter=N jumps straight into a chapter session. The key guards
+  // stale resolutions — a slow fetch must not overwrite a newer nav —
+  // and resets once the params clear, so the same link works again.
   useEffect(() => {
     const questionParam = searchParams.get("question");
     if (questionParam) {
-      if (deepLink.current === `q:${questionParam}`) return;
-      deepLink.current = `q:${questionParam}`;
+      const key = `q:${questionParam}`;
+      if (deepLink.current === key) return;
+      deepLink.current = key;
       getQuestion(Number(questionParam))
         .then((question) => {
+          if (deepLink.current !== key) return; // superseded — drop it
           endSession(true); // a deep link supersedes any open sitting
           setScope({ label: "Bookmarked question" });
           setQuestions([question]);
@@ -162,22 +167,33 @@ function Practice() {
             .then((s) => s.id)
             .catch(() => null);
         })
-        .catch(() => setStage("picker"));
+        .catch(() => {
+          if (deepLink.current === key) setStage("picker");
+        });
       return;
     }
 
     const chapterParam = searchParams.get("chapter");
-    if (!chapterParam || deepLink.current === chapterParam) return;
-    deepLink.current = chapterParam;
-    getChapter(Number(chapterParam))
-      .then((c) =>
-        startSession({
-          subject: c.subject,
-          chapter: c.id,
-          label: `Chapter ${c.chapter_number}: ${c.title}`,
+    if (chapterParam) {
+      const key = `c:${chapterParam}`;
+      if (deepLink.current === key) return;
+      deepLink.current = key;
+      getChapter(Number(chapterParam))
+        .then((c) => {
+          if (deepLink.current !== key) return; // superseded — drop it
+          startSession({
+            subject: c.subject,
+            chapter: c.id,
+            label: `Chapter ${c.chapter_number}: ${c.title}`,
+          });
         })
-      )
-      .catch(() => setStage("picker"));
+        .catch(() => {
+          if (deepLink.current === key) setStage("picker");
+        });
+      return;
+    }
+
+    deepLink.current = null; // no deep-link params — next link refires
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
