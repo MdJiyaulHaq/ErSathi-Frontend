@@ -156,6 +156,7 @@ function Materials() {
         setData(p);
         setPage(1);
         setHasMore(p.next !== null);
+        setError(false);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
@@ -177,6 +178,8 @@ function Materials() {
       );
       setPage((x) => x + 1);
       setHasMore(p.next !== null);
+    } catch {
+      // Keep the loaded results — Load more stays put for a retry.
     } finally {
       setLoadingMore(false);
     }
@@ -280,7 +283,9 @@ function Materials() {
           {data.results.map((m) => {
             const meta = TYPE_META[m.material_type];
             const href = m.external_url || m.file;
-            const isVideo = m.material_type === "VIDEO" || !m.file;
+            // Watch only for actual videos — a NOTE that lives at an
+            // external link (drive doc, webpage) is "Open", not Watch.
+            const isVideo = m.material_type === "VIDEO";
             return (
               <li
                 key={m.id}
@@ -350,10 +355,12 @@ function Materials() {
                       <>
                         <Play size={13} /> Watch
                       </>
-                    ) : (
+                    ) : m.file ? (
                       <>
                         <Download size={13} /> Download
                       </>
+                    ) : (
+                      "Open"
                     )}
                     <ExternalLink size={11} className="opacity-50" />
                   </a>
