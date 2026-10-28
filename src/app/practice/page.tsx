@@ -107,9 +107,9 @@ function Practice() {
       .catch(() => {});
   }
 
-  function startSession(nextScope: Scope) {
-    endSession(true); // starting a new sitting abandons the old one
-    deepLink.current = null; // a manual start supersedes pending deep links
+  /** Enter the session loading state immediately — skeleton until
+   *  questions land. Shared by startSession and both deep links. */
+  function resetSession(nextScope: Scope) {
     setScope(nextScope);
     setQuestions(null);
     setIndex(0);
@@ -119,6 +119,12 @@ function Practice() {
     setScore({ correct: 0, answered: 0 });
     setHistory([]);
     setStage("session");
+  }
+
+  function startSession(nextScope: Scope) {
+    endSession(true); // starting a new sitting abandons the old one
+    deepLink.current = null; // a manual start supersedes pending deep links
+    resetSession(nextScope);
     practiceQuestions({
       count: profile?.practice_question_count ?? 10,
       ...nextScope,
@@ -149,18 +155,14 @@ function Practice() {
       const key = `q:${questionParam}`;
       if (deepLink.current === key) return;
       deepLink.current = key;
+      // Skeleton first — the old session must not stay interactive
+      // while the question resolves (slow-network stale interaction).
+      endSession(true);
+      resetSession({ label: "Bookmarked question" });
       getQuestion(Number(questionParam))
         .then((question) => {
           if (deepLink.current !== key) return; // superseded — drop it
-          endSession(true); // a deep link supersedes any open sitting
-          setScope({ label: "Bookmarked question" });
           setQuestions([question]);
-          setIndex(0);
-          setSelected(null);
-          setResult(null);
-          setScore({ correct: 0, answered: 0 });
-          setHistory([]);
-          setStage("session");
           sessionPromiseRef.current = createPracticeSession({
             chapter: question.chapter,
             question_count: 1,
@@ -179,6 +181,8 @@ function Practice() {
       const key = `c:${chapterParam}`;
       if (deepLink.current === key) return;
       deepLink.current = key;
+      endSession(true);
+      resetSession({ label: "Chapter practice" });
       getChapter(Number(chapterParam))
         .then((c) => {
           if (deepLink.current !== key) return; // superseded — drop it

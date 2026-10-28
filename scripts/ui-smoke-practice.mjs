@@ -101,5 +101,42 @@ check(true, "second deep link also loads (guard reset)");
 await page.getByRole("button", { name: "Exit" }).click();
 await page.locator("button", { hasText: "Quick practice" }).waitFor();
 
+// ---------- 6. Stale-UI regression ----------
+// A deep-link click must swap to the loading skeleton immediately —
+// the old view must not stay mounted/interactive while the question
+// fetch is in flight. goto() can't reproduce this (a fresh page has
+// no prior UI): the real path is a client-side Link navigation, so
+// click an actual bookmark row with the fetch artificially delayed.
+console.log("== stale-UI on slow deep link ==");
+shell(
+  `from core.models import User; from engagement.models import BookmarkedItem; ` +
+    `u=User.objects.get(username='ui_student'); ` +
+    `BookmarkedItem.objects.get_or_create(user=u, question_id=${q1})`
+);
+await page.goto(`${FE}/bookmarks`, { waitUntil: "networkidle" });
+const QUESTION_DETAIL = /\/api\/v1\/questions\/\d+\//;
+await page.route(QUESTION_DETAIL, async (route) => {
+  await new Promise((r) => setTimeout(r, 900));
+  await route.continue();
+});
+const row = page.locator(`a[href="/practice?question=${q1}"]`);
+await row.click();
+await page.locator('[class*="animate-pulse"]').first().waitFor();
+check(true, "skeleton shows immediately on deep-link click");
+// App Router keeps the previous segment mounted-but-hidden for
+// instant back-nav — the guarantee is that it can't be seen or
+// interacted with during the fetch, not that it leaves the DOM.
+await row.waitFor({ state: "hidden" });
+check(true, "stale view hidden during fetch");
+await options.first().waitFor(); // question card lands after the delay
+await page.unroute(QUESTION_DETAIL); // handler must finish before unroute
+check(true, "question resolves after the delay");
+await page.getByRole("button", { name: "Exit" }).click();
+await page.locator("button", { hasText: "Quick practice" }).waitFor();
+shell(
+  `from engagement.models import BookmarkedItem; ` +
+    `BookmarkedItem.objects.filter(user__username='ui_student', question_id=${q1}).delete()`
+);
+
 await browser.close();
 summary();
