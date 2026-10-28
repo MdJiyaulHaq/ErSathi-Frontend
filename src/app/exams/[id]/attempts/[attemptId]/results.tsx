@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, CircleSlash, XCircle } from "lucide-react";
-import type { Exam, ExamAttempt } from "@/lib/api";
+import {
+  getCurrentUser,
+  listMyFlags,
+  type Exam,
+  type ExamAttempt,
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD_RAISED } from "@/lib/styles";
 import { QuestionCard } from "./question-card";
@@ -12,6 +17,27 @@ import { QuestionCard } from "./question-card";
  *  mistakes-only toggle (wrong + skipped are what a student re-learns). */
 export function Results({ exam, attempt }: { exam: Exam; attempt: ExamAttempt }) {
   const [mistakesOnly, setMistakesOnly] = useState(false);
+  // One bulk fetch for the whole paper — a per-card getMyFlag would
+  // fire one request per question (papers run ~40 questions long).
+  const [flagged, setFlagged] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentUser()
+      .then((me) => listMyFlags(String(me.id)))
+      .then((flags) => {
+        if (cancelled) return;
+        setFlagged(
+          new Set(
+            flags.map((f) => f.question).filter((id): id is number => id !== null)
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const passed = attempt.score_percentage >= exam.pass_score;
   const correct = attempt.paper.filter((q) => q.is_correct === true).length;
   const skipped = attempt.paper.filter(
@@ -93,6 +119,7 @@ export function Results({ exam, attempt }: { exam: Exam; attempt: ExamAttempt })
               idx={attempt.paper.indexOf(q)}
               total={attempt.paper.length}
               locked
+              reported={flagged.has(q.question_id)}
               onPick={() => {}}
             />
           </li>

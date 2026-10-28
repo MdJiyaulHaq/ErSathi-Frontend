@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, CircleSlash, XCircle } from "lucide-react";
+import { ReportButton } from "@/components/report-button";
 import type { PaperQuestion } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD_RAISED } from "@/lib/styles";
@@ -13,12 +14,16 @@ export function QuestionCard({
   idx,
   total,
   locked,
+  reported,
   onPick,
 }: {
   q: PaperQuestion;
   idx: number;
   total: number;
   locked: boolean;
+  /** Caller-known flag state (bulk-fetched lists) — ReportButton
+      self-fetches when this is omitted. */
+  reported?: boolean;
   onPick: (optionId: number | null) => void;
 }) {
   return (
@@ -27,8 +32,12 @@ export function QuestionCard({
         <span>
           Question {idx + 1} of {total}
         </span>
-        <span className="capitalize">
+        <span className="flex items-center gap-1 capitalize">
           {q.difficulty} · {q.marks} mark{q.marks === "1.00" ? "" : "s"}
+          {/* Review-only — flagging mid-attempt is a distraction. */}
+          {locked && (
+            <ReportButton questionId={q.question_id} reported={reported} />
+          )}
         </span>
       </div>
 

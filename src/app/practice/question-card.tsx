@@ -3,6 +3,7 @@
 import { CheckCircle2, ChevronRight, Loader2, XCircle } from "lucide-react";
 import { PageContainer } from "@/components/page-container";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { ReportButton } from "@/components/report-button";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import type { Question } from "@/lib/api";
@@ -77,7 +78,10 @@ export function QuestionCard({
               {q.marks} mark{q.marks === 1 ? "" : "s"}
             </span>
           </div>
-          <BookmarkButton model="question" objectId={q.id} />
+          <span className="flex items-center gap-1">
+            <ReportButton questionId={q.id} />
+            <BookmarkButton model="question" objectId={q.id} />
+          </span>
         </div>
 
         <h2 className="mt-4 text-[18px] font-medium leading-relaxed tracking-tight">
