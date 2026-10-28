@@ -63,14 +63,15 @@ export interface PracticeSession {
   completed_at: string | null;
 }
 
-/** Recent sittings, newest first (model ordering = -started_at). */
-export async function listPracticeSessions(
-  pageSize = 8
-): Promise<PracticeSession[]> {
-  const p = await api.get<Paginated<PracticeSession>>(
-    `/progress/practice-sessions/?page_size=${pageSize}`
+/** Recent sessions, newest first (model ordering = -started_at).
+ *  Returns the envelope so callers can paginate (Load More). */
+export function listPracticeSessions(
+  pageSize = 5,
+  page = 1
+): Promise<Paginated<PracticeSession>> {
+  return api.get<Paginated<PracticeSession>>(
+    `/progress/practice-sessions/?page_size=${pageSize}&page=${page}`
   );
-  return p.results;
 }
 
 export function createPracticeSession(payload: {
