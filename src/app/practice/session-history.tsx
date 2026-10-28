@@ -59,10 +59,10 @@ export function SessionHistory() {
 
   if (!sessions?.length) return null;
 
-  /** Scope labels come resolved from the API (subject_name /
+  /** Scope labels come resolved from the API (subject_label /
    *  chapter_label) — display code just picks the most specific one. */
   function scopeLabel(s: PracticeSession): string {
-    return s.chapter_label ?? s.subject_name ?? "Quick practice";
+    return s.chapter_label ?? s.subject_label ?? "Quick practice";
   }
 
   return (

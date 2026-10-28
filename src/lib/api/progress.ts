@@ -52,7 +52,7 @@ export interface PracticeSession {
   chapter: number | null;
   topic: number | null;
   /** Server-resolved display labels — null when unscoped. */
-  subject_name: string | null;
+  subject_label: string | null;
   chapter_label: string | null;
   difficulty: string;
   /** How many questions the sitting started with. */
