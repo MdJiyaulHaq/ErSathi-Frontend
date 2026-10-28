@@ -13,7 +13,8 @@
     "test:ui:practice": "node scripts/ui-smoke-practice.mjs",
     "test:ui:exam": "node scripts/ui-smoke-exam.mjs",
     "test:ui:contribute": "node scripts/ui-smoke-contribute.mjs",
-    "test:ui:all": "npm run test:ui:roles && npm run test:ui:auth && npm run test:ui:practice && npm run test:ui:exam && npm run test:ui:contribute"
+    "test:ui:settings": "node scripts/ui-smoke-settings.mjs",
+    "test:ui:all": "npm run test:ui:roles && npm run test:ui:auth && npm run test:ui:practice && npm run test:ui:exam && npm run test:ui:contribute && npm run test:ui:settings"
   },
   "dependencies": {
     "clsx": "^2.1.1",

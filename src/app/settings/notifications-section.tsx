@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
-import { api, NotificationItem, Paginated } from "@/lib/api";
+import { api } from "@/lib/api";
 import { Note } from "@/components/form-bits";
 import { Section } from "./section";
 
@@ -14,8 +14,8 @@ export function NotificationsSection() {
 
   useEffect(() => {
     api
-      .get<Paginated<NotificationItem>>("/notifications/")
-      .then((r) => setUnread(r.results.filter((n) => !n.is_read).length))
+      .get<{ unread: number }>("/notifications/unread_count/")
+      .then((r) => setUnread(r.unread))
       .catch(() => setUnread(null));
   }, []);
 

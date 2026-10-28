@@ -146,6 +146,25 @@ function Settings() {
     };
   }, [loaded]);
 
+  // Hash deep links (#appearance etc.) — the browser's initial anchor
+  // scroll runs before the sections mount, so land it ourselves once
+  // loaded. Same spy-mute as a rail click. The highlight pin waits a
+  // frame — synchronous setState here would cascade renders.
+  useEffect(() => {
+    if (!loaded) return;
+    const id = window.location.hash.slice(1);
+    if (!SECTIONS.some((s) => s.id === id)) return;
+    spyOn.current = false;
+    const raf = requestAnimationFrame(() => setActiveSection(id));
+    const cancel = animateScrollTo(id, () => {
+      spyOn.current = true;
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      cancel();
+    };
+  }, [loaded]);
+
   function scrollToSection(e: React.MouseEvent, id: string) {
     e.preventDefault();
     setActiveSection(id); // pin the highlight for the clicked item
