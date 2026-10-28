@@ -144,7 +144,7 @@ export function ReportButton({
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
               placeholder="Optional details — what is the correct answer, where is the typo, etc."
-              rows={3}
+              rows={5}
               disabled={busy}
               className={cn(INPUT, "mt-3 resize-none")}
             />

@@ -12,7 +12,7 @@ import { LoadMoreButton } from "@/components/load-more";
 import { api, BookmarkedItem, Paginated } from "@/lib/api";
 import { CARD } from "@/lib/styles";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 5;
 
 // Keys are Django content-type model names — lowercase, no
 // underscores ("studymaterial", not "study_material").
@@ -99,7 +99,7 @@ function Bookmarks() {
       <section className={CARD}>
         {items === null ? (
           <div className="divide-y divide-line">
-            {Array.from({ length: 6 }).map((_, i) => (
+            {Array.from({ length: PAGE_SIZE }).map((_, i) => (
               <div key={i} className="flex items-center gap-4 px-5 py-3.5">
                 <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
                 <div className="flex-1 space-y-1.5">
