@@ -30,13 +30,37 @@ import { cn } from "@/lib/cn";
 import { LETTERS } from "@/lib/letters";
 import { CARD } from "@/lib/styles";
 
+/** Walk every page of the in-review queue — the FIFO backlog can
+ *  exceed one page, and a truncated queue would fake a "Queue clear"
+ *  once the loaded slice is decided. */
+async function fetchAllReviewPages(): Promise<Question[]> {
+  const all: Question[] = [];
+  let page = 1;
+  for (;;) {
+    const p = await listQuestions({
+      status: "in_review",
+      ordering: "created_at",
+      pageSize: 100,
+      page,
+    });
+    all.push(...p.results);
+    if (!p.next) break;
+    page += 1;
+  }
+  return all;
+}
+
 /** Content Manager review queue — the in-app replacement for the
  *  admin approval workflow. Queue is FIFO; each item is a full
  *  review card with the correct option highlighted. */
 function Contribute() {
   const [status, setStatus] = useState<ContributorProgramStatus | null>(null);
   const [statusLoaded, setStatusLoaded] = useState(false);
+  const [statusError, setStatusError] = useState(false);
+  const [statusReload, setStatusReload] = useState(0);
   const [queue, setQueue] = useState<Question[] | null>(null);
+  const [queueError, setQueueError] = useState(false);
+  const [queueReload, setQueueReload] = useState(0);
   const [index, setIndex] = useState(0);
   const [comment, setComment] = useState("");
   const [rejecting, setRejecting] = useState(false);
@@ -53,17 +77,31 @@ function Contribute() {
 
   useEffect(() => {
     getContributorStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null))
+      .then((s) => {
+        setStatus(s);
+        setStatusError(false);
+      })
+      // Surface the failure — falling back to null would render
+      // "Contributor access needed" for a reviewer whose status call
+      // merely failed.
+      .catch(() => setStatusError(true))
       .finally(() => setStatusLoaded(true));
-  }, []);
+  }, [statusReload]);
 
   useEffect(() => {
     if (!canReview) return;
-    listQuestions({ status: "in_review", ordering: "created_at" })
-      .then((p) => setQueue(p.results))
-      .catch(() => setQueue([]));
-  }, [canReview]);
+    // The FIFO queue can exceed one page — walk every page so a
+    // backlog doesn't truncate the review list (and clearing the
+    // loaded slice doesn't fake a "Queue clear").
+    fetchAllReviewPages()
+      .then((all) => {
+        setQueue(all);
+        setQueueError(false);
+      })
+      // Keep the failure visible — an empty queue on error would
+      // tell the reviewer there's nothing to do.
+      .catch(() => setQueueError(true));
+  }, [canReview, queueReload]);
 
   /* ---------- decisions ---------- */
 
@@ -111,7 +149,7 @@ function Contribute() {
 
   /* ---- loading ---- */
 
-  if (!statusLoaded || (canReview && queue === null)) {
+  if (!statusLoaded) {
     return (
       <PageContainer>
         <div className={cn(CARD, "p-6")}>
@@ -123,6 +161,26 @@ function Contribute() {
               <Skeleton key={i} className="h-12 rounded-xl" />
             ))}
           </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  /* ---- status fetch failed ---- */
+
+  if (statusError) {
+    return (
+      <PageContainer>
+        <div className={cn(CARD, "p-6 text-center")}>
+          <p className="text-[14px] text-ink-secondary">
+            Couldn&apos;t load contributor status — check your connection.
+          </p>
+          <button
+            onClick={() => setStatusReload((k) => k + 1)}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
         </div>
       </PageContainer>
     );
@@ -188,7 +246,46 @@ function Contribute() {
 
   /* ---- privileged: review queue ---- */
 
-  if (queue !== null && queue.length === 0) {
+  if (queueError) {
+    return (
+      <PageContainer>
+        <div className={cn(CARD, "p-6 text-center")}>
+          <p className="text-[14px] text-ink-secondary">
+            Couldn&apos;t load the review queue — check your connection.
+          </p>
+          <button
+            onClick={() => {
+              setQueue(null);
+              setQueueError(false);
+              setQueueReload((k) => k + 1);
+            }}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (queue === null) {
+    return (
+      <PageContainer>
+        <div className={cn(CARD, "p-6")}>
+          <Skeleton className="h-3 w-1/4" />
+          <Skeleton className="mt-3 h-5 w-full" />
+          <Skeleton className="mt-2 h-5 w-2/3" />
+          <div className="mt-6 space-y-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (queue.length === 0) {
     return (
       <PageContainer>
         <EmptyState

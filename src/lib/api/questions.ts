@@ -68,12 +68,14 @@ export async function listQuestions(opts: {
   status?: string;
   ordering?: string;
   pageSize?: number;
+  page?: number;
 }): Promise<Paginated<Question>> {
   const params = new URLSearchParams({
     page_size: String(opts.pageSize ?? 50),
   });
   if (opts.status) params.set("status", opts.status);
   if (opts.ordering) params.set("ordering", opts.ordering);
+  if (opts.page) params.set("page", String(opts.page));
   return api.get<Paginated<Question>>(`/questions/?${params}`);
 }
 
