@@ -65,34 +65,40 @@ function Exams() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<ExamType | "all">("all");
   const [error, setError] = useState(false);
+  const typeParam = filter === "all" ? undefined : filter;
 
+  // Type filter is server-side — client-side filtering would only see
+  // the pages already loaded (page_size=12), silently dropping exams
+  // that live on later pages.
   useEffect(() => {
-    listExams()
+    listExams(1, typeParam)
       .then((p) => {
         setData(p);
+        setPage(1);
         setHasMore(p.next !== null);
+        setError(false);
       })
       .catch(() => setError(true));
-  }, []);
+  }, [typeParam]);
 
   async function loadMore() {
     if (loadingMore) return;
     setLoadingMore(true);
     try {
-      const p = await listExams(page + 1);
+      const p = await listExams(page + 1, typeParam);
       setData((prev) =>
         prev ? { ...p, results: [...prev.results, ...p.results] } : p
       );
       setPage((x) => x + 1);
       setHasMore(p.next !== null);
+    } catch {
+      // Keep the loaded results — Load more stays put for a retry.
     } finally {
       setLoadingMore(false);
     }
   }
 
-  const rows = (data?.results ?? []).filter(
-    (e) => filter === "all" || e.exam_type === filter
-  );
+  const rows = data?.results ?? [];
 
   return (
     <PageContainer>

@@ -119,8 +119,14 @@ export function examQuestionCount(exam: Exam): number {
   );
 }
 
-export async function listExams(page = 1): Promise<Paginated<Exam>> {
-  return api.get<Paginated<Exam>>(`/assessments/exams/?page_size=12&page=${page}`);
+export async function listExams(
+  page = 1,
+  examType?: ExamType
+): Promise<Paginated<Exam>> {
+  const type = examType ? `&exam_type=${examType}` : "";
+  return api.get<Paginated<Exam>>(
+    `/assessments/exams/?page_size=12&page=${page}${type}`
+  );
 }
 
 export async function getExam(id: string): Promise<Exam> {
