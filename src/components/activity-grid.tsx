@@ -62,15 +62,39 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
     dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
   };
 
+  // Smaller blocks for longer ranges so the grid fits without
+  // horizontal scroll at 100% zoom. 365d ≈ 53 weeks.
+  const blockSize = days > 300 ? 9 : days > 150 ? 10 : 11;
+  const blockMargin = days > 300 ? 1 : 2;
+
   return (
-    <div className={CARD + " p-6 " + className} data-testid="activity-grid">
+    <div className={CARD + " p-4 md:p-6 " + className} data-testid="activity-grid">
       <ActivityCalendar
         data={calendarData}
         theme={theme}
         maxLevel={4}
+        blockSize={blockSize}
+        blockMargin={blockMargin}
+        blockRadius={2}
+        fontSize={11}
         showWeekdayLabels
         showMonthLabels
         colorScheme="light"
+        tooltips={{
+          activity: {
+            text: (activity) => {
+              const date = new Date(activity.date + "T00:00:00");
+              const formatted = date.toLocaleDateString("en-US", {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              });
+              if (activity.count === 0) return `No activity on ${formatted}`;
+              const noun = activity.count === 1 ? "activity" : "activities";
+              return `${activity.count} ${noun} on ${formatted}`;
+            },
+          },
+        }}
       />
     </div>
   );
