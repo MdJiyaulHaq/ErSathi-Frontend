@@ -13,13 +13,12 @@ interface ActivityGridProps {
 
 /** GitHub-style contribution heatmap showing daily learning activity.
 
-The grid uses 5 levels (0-4) based on activity count:
+The grid uses 4 levels (0-4) based on activity count:
 - 0: no activity
 - 1: 1 activity
 - 2: 2-4 activities
 - 3: 5-9 activities
-- 4: 10-19 activities
-- 5: 20+ activities (special accent)
+- 4: 10+ activities
 */
 export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
   const [data, setData] = useState<ActivityDay[] | null>(null);
@@ -50,19 +49,17 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
   }
 
   // Map backend levels (0-5) to react-activity-calendar format
-  // The package expects { date, count, level } with level 0-4 by default
-  // We'll use maxLevel=5 to support our 6-level scheme
+  // Frontend uses maxLevel=4, so backend level 5 clamps to 4
   const calendarData = data.map((day) => ({
     date: day.date,
     count: day.count,
-    level: day.level,
+    level: Math.min(day.level, 4),
   }));
 
-  // Brand color theme — accent/mint for learning activity
-  // 6 colors required for maxLevel=5 (levels 0-5)
+  // Brand color theme — 4 green shades + empty (maxLevel=4)
   const theme = {
-    light: ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127", "#0d3d1a"],
-    dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353", "#7ee787"],
+    light: ["#ebedf0", "#b7e4c7", "#7bc96f", "#2d8a4e", "#1a5c34"],
+    dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
   };
 
   return (
@@ -70,7 +67,7 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
       <ActivityCalendar
         data={calendarData}
         theme={theme}
-        maxLevel={5}
+        maxLevel={4}
         showWeekdayLabels
         showMonthLabels
         colorScheme="light"
