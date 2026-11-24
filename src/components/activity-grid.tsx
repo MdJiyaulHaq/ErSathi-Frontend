@@ -13,12 +13,11 @@ interface ActivityGridProps {
 
 /** GitHub-style contribution heatmap showing daily learning activity.
 
-The grid uses 4 levels (0-4) based on activity count:
+The grid uses 3 levels (0-3) based on activity count:
 - 0: no activity
 - 1: 1 activity
 - 2: 2-4 activities
-- 3: 5-9 activities
-- 4: 10+ activities
+- 3: 5+ activities
 */
 export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
   const [data, setData] = useState<ActivityDay[] | null>(null);
@@ -48,18 +47,17 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
     );
   }
 
-  // Map backend levels (0-5) to react-activity-calendar format
-  // Frontend uses maxLevel=4, so backend level 5 clamps to 4
+  // Map backend levels (0-3) to react-activity-calendar format
   const calendarData = data.map((day) => ({
     date: day.date,
     count: day.count,
-    level: Math.min(day.level, 4),
+    level: day.level,
   }));
 
-  // Brand color theme — 4 green shades + empty (maxLevel=4)
+  // Brand color theme — 3 green shades + empty (maxLevel=3)
   const theme = {
-    light: ["#ebedf0", "#b7e4c7", "#7bc96f", "#2d8a4e", "#1a5c34"],
-    dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
+    light: ["#ebedf0", "#b7e4c7", "#7bc96f", "#2d8a4e"],
+    dark: ["#161b22", "#0e4429", "#006d32", "#26a641"],
   };
 
   // Block sizing — calibrated to fit 365-day grid in PageContainer (max-w-3xl = 768px)
@@ -76,7 +74,7 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
       <ActivityCalendar
         data={calendarData}
         theme={theme}
-        maxLevel={4}
+        maxLevel={3}
         blockSize={blockSize}
         blockMargin={blockMargin}
         blockRadius={2}
