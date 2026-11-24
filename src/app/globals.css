@@ -139,3 +139,22 @@ body {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* Activity calendar tooltip — GitHub-style with ErSathi theme */
+.react-activity-calendar__tooltip {
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-raised);
+  border: 1px solid var(--border);
+  pointer-events: none;
+  z-index: 50;
+}
+
+.react-activity-calendar__tooltip-arrow {
+  fill: var(--surface-raised);
+  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.1));
+}
