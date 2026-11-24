@@ -302,6 +302,12 @@ if (expected.isContributor) {
   );
 }
 
+// activity heatmap — GitHub-style contribution grid
+check(
+  await p.locator('[data-testid="activity-grid"] svg.react-activity-calendar__calendar').isVisible(),
+  "activity heatmap (SVG calendar) renders"
+);
+
 // hero CTA navigates
 const hero = p.locator("section a[href='/practice']").filter({
   hasText: "Continue practicing",

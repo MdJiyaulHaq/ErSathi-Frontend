@@ -89,6 +89,12 @@ await p.waitForSelector("text=Day streak");
 check(true, "stat tiles render (streak, longest, XP)");
 await p.waitForSelector("text=Badges");
 check(true, "badges section renders");
+
+// activity heatmap
+check(
+  await p.locator('[data-testid="activity-grid"] svg.react-activity-calendar__calendar').isVisible(),
+  "activity heatmap (SVG calendar) renders"
+);
 await shot(p, "prof2-full");
 
 // ---------- 3. scoping --------------------------------------------------

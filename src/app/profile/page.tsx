@@ -12,6 +12,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
 import { SummaryList } from "@/components/form-bits";
+import { ActivityGrid } from "@/components/activity-grid";
 import { Skeleton } from "@/components/skeleton";
 import { PageContainer } from "@/components/page-container";
 import { AuthGate, useAuth } from "@/components/auth-gate";
@@ -198,6 +199,10 @@ function Profile() {
           </>
         )}
       </div>
+
+      {/* Activity heatmap */}
+      <ActivityGrid days={365} className="mt-4" />
+
       {/* Badges */}
       <section className={cn(CARD, "mt-4 p-6")}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">

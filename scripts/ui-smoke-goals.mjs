@@ -69,18 +69,9 @@ check(
   await p.getByText("Daily target").isVisible(),
   "Daily target editor renders"
 );
-check(
-  await p.getByText("Streak milestones").isVisible(),
-  "Streak milestones section renders"
-);
-check(
-  await p.getByText(/Current streak:/).isVisible(),
-  "current streak line present"
-);
-check(
-  (await p.locator("section ul > li").count()) === 4,
-  "4 milestone tiles (7/30/100/365)"
-);
+// activity heatmap replaces the verbose milestone tiles
+await p.waitForSelector('[data-testid="activity-grid"] svg.react-activity-calendar__calendar', { timeout: 15000 });
+check(true, "activity heatmap (SVG calendar) renders");
 await shot(p, "goals1-top");
 
 // ---------- 4. scoping ---------------------------------------------------

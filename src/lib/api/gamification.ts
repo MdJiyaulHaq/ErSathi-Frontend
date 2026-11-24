@@ -4,6 +4,7 @@
  * consumers keep `from "@/lib/api"`.
  */
 
+import { api } from "./client";
 
 export interface Streak {
   id: number;
@@ -22,4 +23,15 @@ export interface LeaderboardRow {
   period_key: string;
   total_points: number;
   last_updated: string;
+}
+
+export interface ActivityDay {
+  date: string; // YYYY-MM-DD
+  count: number;
+  level: number; // 0-5
+}
+
+/** GET /gamification/activity/heatmap/?days=365 — daily activity for the contribution grid. */
+export async function getActivity(days: number = 365): Promise<ActivityDay[]> {
+  return api.get<ActivityDay[]>(`/gamification/activity/heatmap/?days=${days}`);
 }

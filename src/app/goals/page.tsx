@@ -1,21 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Flame,
-  Loader2,
-  Target,
-} from "lucide-react";
+import { Loader2, Target } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { AuthGate, useAuth } from "@/components/auth-gate";
+import { ActivityGrid } from "@/components/activity-grid";
 import {
   api,
   Paginated,
-  Streak,
   TodayProgress,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -27,12 +22,9 @@ interface StudyGoal {
   is_active: boolean;
 }
 
-const MILESTONES = [7, 30, 100, 365] as const;
-
 function Goals() {
   const user = useAuth();
   const [today, setToday] = useState<TodayProgress | null>(null);
-  const [streak, setStreak] = useState<Streak | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
@@ -44,19 +36,13 @@ function Goals() {
     Promise.all([
       api.get<TodayProgress>("/progress/study-goals/today/").catch(() => null),
       api
-        // Self-scope — privileged users see the global list otherwise.
-        .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
-        .then((p) => p.results[0] ?? null)
-        .catch(() => null),
-      api
         // Critical: results[0] could be ANOTHER user's goal unscoped,
         // and saveGoal would then PATCH it.
         .get<Paginated<StudyGoal>>(`/progress/study-goals/?user=${user.id}`)
         .then((p) => p.results[0] ?? null)
         .catch(() => null),
-    ]).then(([t, s, g]) => {
+    ]).then(([t, g]) => {
       setToday(t);
-      setStreak(s);
       setGoal(g);
       if (g) setTarget(String(g.daily_question_target));
       setLoading(false);
@@ -92,8 +78,6 @@ function Goals() {
     today && today.target > 0
       ? Math.min(100, Math.round((today.answered / today.target) * 100))
       : 0;
-  const current = streak?.current_count ?? 0;
-
   if (loading) {
     return (
       <PageContainer className="flex flex-col gap-5">
@@ -183,47 +167,8 @@ function Goals() {
         )}
       </section>
 
-      {/* Streak milestones */}
-      <section className={cn(CARD, "p-6")}>
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
-          <Flame size={18} className="text-warning" />
-          Streak milestones
-        </h2>
-        <p className="mt-1 text-[13px] text-ink-secondary">
-          Current streak: {current} day{current === 1 ? "" : "s"}
-        </p>
-        <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {MILESTONES.map((m) => {
-            const hit = current >= m;
-            return (
-              <li
-                key={m}
-                className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-xl px-3 py-4 text-center",
-                  hit ? "bg-mint-soft" : "bg-background"
-                )}
-              >
-                {hit ? (
-                  <CheckCircle2 size={20} className="text-mint-text" />
-                ) : (
-                  <Flame size={20} className="text-ink-tertiary" />
-                )}
-                <span
-                  className={cn(
-                    "text-[15px] font-semibold",
-                    hit ? "text-mint-text" : "text-ink-secondary"
-                  )}
-                >
-                  {m} days
-                </span>
-                <span className="text-[11px] text-ink-tertiary">
-                  {hit ? "Reached" : `${m - current} to go`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {/* Activity heatmap — replaces verbose milestone tiles */}
+      <ActivityGrid days={365} />
     </PageContainer>
   );
 }

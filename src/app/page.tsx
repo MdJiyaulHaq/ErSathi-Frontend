@@ -14,6 +14,7 @@ import { AppShell } from "@/components/app-shell";
 import { AuthGate, useAuth } from "@/components/auth-gate";
 import { Avatar } from "@/components/avatar";
 import { ContributorCard } from "@/components/contributor-card";
+import { ActivityGrid } from "@/components/activity-grid";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import {
@@ -239,6 +240,9 @@ function Dashboard() {
             </div>
           ))}
         </div>
+
+        {/* Activity heatmap — visual study history */}
+        <ActivityGrid days={90} />
 
         {/* Contributor entry — card decides what state to show */}
         <ContributorCard />
