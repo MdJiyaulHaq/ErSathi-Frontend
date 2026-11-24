@@ -62,14 +62,17 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
     dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
   };
 
-  // Block sizing — 365d needs tighter fit (~53 weeks).
-  // 11px blocks + 2px margin = ~687px, fits in ~720px container.
-  // Shorter ranges use the original 12px + 4px default.
-  const blockSize = days > 300 ? 11 : 12;
-  const blockMargin = days > 300 ? 2 : 4;
+  // Block sizing — calibrated to fit 365-day grid in PageContainer (max-w-3xl = 768px)
+  // 365d ≈ 53 weeks × (11px block + 2px margin) = 689px calendar width
+  // Weekday labels add ~35px → total ~724px
+  // Container content area: 768px - 40px padding (p-5) = 728px
+  // Result: 724px fits within 728px with 4px margin
+  const LONG_RANGE_DAYS = 300;
+  const blockSize = days > LONG_RANGE_DAYS ? 11 : 12;
+  const blockMargin = days > LONG_RANGE_DAYS ? 2 : 4;
 
   return (
-    <div className={CARD + " p-4 md:p-6 " + className} data-testid="activity-grid">
+    <div className={CARD + " overflow-x-hidden p-3 md:p-5 " + className} data-testid="activity-grid">
       <ActivityCalendar
         data={calendarData}
         theme={theme}
