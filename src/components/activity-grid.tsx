@@ -62,10 +62,11 @@ export function ActivityGrid({ days = 365, className }: ActivityGridProps) {
     dark: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
   };
 
-  // Smaller blocks for longer ranges so the grid fits without
-  // horizontal scroll at 100% zoom. 365d ≈ 53 weeks.
-  const blockSize = days > 300 ? 9 : days > 150 ? 10 : 11;
-  const blockMargin = days > 300 ? 1 : 2;
+  // Block sizing — 365d needs tighter fit (~53 weeks).
+  // 11px blocks + 2px margin = ~687px, fits in ~720px container.
+  // Shorter ranges use the original 12px + 4px default.
+  const blockSize = days > 300 ? 11 : 12;
+  const blockMargin = days > 300 ? 2 : 4;
 
   return (
     <div className={CARD + " p-4 md:p-6 " + className} data-testid="activity-grid">
