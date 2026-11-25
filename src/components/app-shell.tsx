@@ -13,7 +13,6 @@ import {
   Settings,
   Target,
   Trophy,
-  User,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getMyProfile, StudentProfile } from "@/lib/api";
@@ -23,15 +22,13 @@ import { useAuth } from "@/components/auth-gate";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-// Mobile bottom bar — cap at 5 primary destinations for legibility;
-// everything else sits in the "More" sheet. The sidebar gets the
-// full list.
+// The profile is reached from the topbar avatar; other secondary
+// destinations sit in the "More" sheet. The sidebar gets the full list.
 const PRIMARY_NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/practice", label: "Practice", icon: BookOpen },
   { href: "/exams", label: "Exams", icon: GraduationCap },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
 const SECONDARY_NAV = [
