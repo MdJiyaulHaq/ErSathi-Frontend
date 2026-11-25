@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "react-activity-calendar/build/tooltips.css";
+@import "react-activity-calendar/tooltips.css";
 
 /* Class-based dark mode: toggled via a `.dark` class on <html>.
    Light is the default; dark ships as a pure token swap. */
