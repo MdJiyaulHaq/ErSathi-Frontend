@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame, Loader2, Medal, Target, Zap } from "lucide-react";
+import { Loader2, Target } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
@@ -10,9 +10,7 @@ import { AuthGate, useAuth } from "@/components/auth-gate";
 import { ActivityGrid } from "@/components/activity-grid";
 import {
   api,
-  LeaderboardRow,
   Paginated,
-  Streak,
   TodayProgress,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -28,9 +26,6 @@ function Goals() {
   const user = useAuth();
   const [today, setToday] = useState<TodayProgress | null>(null);
   const [goal, setGoal] = useState<StudyGoal | null>(null);
-  const [streak, setStreak] = useState<Streak | null>(null);
-  const [xp, setXp] = useState<number | null>(null);
-  const [weeklyRank, setWeeklyRank] = useState<number | null>(null);
   const [target, setTarget] = useState("20");
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -46,31 +41,9 @@ function Goals() {
         .get<Paginated<StudyGoal>>(`/progress/study-goals/?user=${user.id}`)
         .then((p) => p.results[0] ?? null)
         .catch(() => null),
-      api
-        .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
-        .then((p) => p.results[0] ?? null)
-        .catch(() => null),
-      api
-        .get<Paginated<LeaderboardRow>>(
-          `/gamification/leaderboard/?period=all_time&user=${user.id}`
-        )
-        .then((p) => p.results[0]?.total_points ?? 0)
-        .catch(() => null),
-      api
-        .get<Paginated<LeaderboardRow>>(
-          "/gamification/leaderboard/?period=weekly&page_size=500"
-        )
-        .then((p) => {
-          const idx = p.results.findIndex((r) => r.user === user.id);
-          return idx >= 0 ? idx + 1 : null;
-        })
-        .catch(() => null),
-    ]).then(([t, g, s, x, r]) => {
+    ]).then(([t, g]) => {
       setToday(t);
       setGoal(g);
-      setStreak(s);
-      setXp(x);
-      setWeeklyRank(r);
       if (g) setTarget(String(g.daily_question_target));
       setLoading(false);
     });
@@ -121,35 +94,6 @@ function Goals() {
   return (
     <PageContainer className="flex flex-col gap-5">
       <PageHeader icon={Target} title="Goals" />
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <div className="rounded-2xl bg-warning-soft p-4 shadow-card">
-          <Flame size={20} className="text-warning" />
-          <p className="mt-2.5 text-[22px] font-semibold tracking-tight">
-            {streak?.current_count ?? 0}
-          </p>
-          <p className="text-[12px] font-medium text-ink-secondary">
-            Day streak
-          </p>
-        </div>
-        <div className="rounded-2xl bg-mint-soft p-4 shadow-card">
-          <Zap size={20} className="text-mint-text" />
-          <p className="mt-2.5 text-[22px] font-semibold tracking-tight">
-            {xp ?? 0}
-          </p>
-          <p className="text-[12px] font-medium text-ink-secondary">Total XP</p>
-        </div>
-        <div className="col-span-2 rounded-2xl bg-gold-soft p-4 shadow-card md:col-span-1">
-          <Medal size={20} className="text-gold" />
-          <p className="mt-2.5 text-[22px] font-semibold tracking-tight">
-            {weeklyRank ? `#${weeklyRank}` : "—"}
-          </p>
-          <p className="text-[12px] font-medium text-ink-secondary">
-            Weekly rank
-          </p>
-        </div>
-      </div>
 
       {/* Today */}
       <section className={cn(CARD, "p-6")}>
