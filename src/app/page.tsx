@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/skeleton";
 import {
   api,
   ChapterProgress,
+  getLeaderboardRank,
   getMyProfile,
   LeaderboardRow,
   Paginated,
@@ -120,7 +121,7 @@ function Dashboard() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const [streaks, today, allTime, weekly, courses, me] =
+      const [streaks, today, allTime, weeklyRank, weeklyLeaders, courses, me] =
         await Promise.all([
           api
             .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
@@ -133,9 +134,10 @@ function Dashboard() {
               `/gamification/leaderboard/?period=all_time&user=${user.id}`
             )
             .catch(() => null),
+          getLeaderboardRank("weekly", user.id).catch(() => null),
           api
             .get<Paginated<LeaderboardRow>>(
-              "/gamification/leaderboard/?period=weekly&page_size=500"
+              "/gamification/leaderboard/?period=weekly&page_size=3"
             )
             .catch(() => null),
           api
@@ -147,14 +149,12 @@ function Dashboard() {
         ]);
       if (cancelled) return;
 
-      const weeklyRows = weekly?.results ?? [];
-      const weeklyIdx = weeklyRows.findIndex((r) => r.user === user.id);
       setData({
         streak: streaks?.results?.[0] ?? null,
         today,
         allTime: allTime?.results?.[0] ?? null,
-        weeklyRank: weeklyIdx >= 0 ? weeklyIdx + 1 : null,
-        leaders: weeklyRows.slice(0, 3),
+        weeklyRank: weeklyRank?.rank ?? null,
+        leaders: weeklyLeaders?.results ?? [],
         courses: (courses?.results ?? [])
           .filter((c) => c.completion_percentage < 100)
           .slice(0, 3),

@@ -31,7 +31,25 @@ export interface ActivityDay {
   level: number; // 0-5
 }
 
+export interface LeaderboardRank {
+  rank: number | null;
+  total_points: number;
+  period: string;
+  period_key: string;
+  user?: number;
+}
+
 /** GET /gamification/activity/heatmap/?days=365 — daily activity for the contribution grid. */
 export async function getActivity(days: number = 365): Promise<ActivityDay[]> {
   return api.get<ActivityDay[]>(`/gamification/activity/heatmap/?days=${days}`);
+}
+
+/** GET /gamification/leaderboard/rank/?period=weekly&user={id} — user's rank without fetching full board. */
+export async function getLeaderboardRank(
+  period: "weekly" | "monthly" | "all_time",
+  userId: number
+): Promise<LeaderboardRank> {
+  return api.get<LeaderboardRank>(
+    `/gamification/leaderboard/rank/?period=${period}&user=${userId}`
+  );
 }
