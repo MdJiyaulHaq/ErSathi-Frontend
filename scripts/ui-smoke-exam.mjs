@@ -143,6 +143,28 @@ check(
   `page 1 renders up to 12 rows (API truth: ${allTruth.results.length})`
 );
 
+await page.setViewportSize({ width: 390, height: 844 });
+const mobileWidth = await page.evaluate(
+  () => document.documentElement.scrollWidth <= window.innerWidth
+);
+check(mobileWidth, "exam list has no horizontal overflow at 390px");
+await Promise.all([
+  refetch(),
+  page.getByRole("button", { name: "Entrance", exact: true }).click(),
+]);
+check(
+  await page
+    .getByRole("button", { name: "Entrance", exact: true })
+    .getAttribute("aria-pressed")
+    .then((pressed) => pressed === "true"),
+  "last exam filter remains usable on mobile"
+);
+await Promise.all([
+  refetch(),
+  page.getByRole("button", { name: "All", exact: true }).click(),
+]);
+await page.setViewportSize({ width: 1280, height: 900 });
+
 // Server-side type filters — counts come from the API, not the DOM.
 for (const [label, type] of [
   ["Mock", "MOCK"],
@@ -192,6 +214,49 @@ if (emptyType) {
 } else {
   check(true, "every type has exams — empty state untested here");
 }
+await Promise.all([
+  refetch(),
+  page.getByRole("button", { name: "All", exact: true }).click(),
+]);
+
+// A late response for an earlier filter must not replace the active filter.
+const delayedMockFilter = async (route) => {
+  const url = new URL(route.request().url());
+  if (url.searchParams.get("exam_type") === "MOCK") {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/assessments/exams/**", delayedMockFilter);
+const oldMockRequest = page.waitForRequest((request) => {
+  const url = new URL(request.url());
+  return (
+    url.pathname.endsWith("/assessments/exams/") &&
+    url.searchParams.get("exam_type") === "MOCK"
+  );
+});
+await page.getByRole("button", { name: "Mock", exact: true }).click();
+await oldMockRequest;
+const entranceTruth = await apiGet(
+  t5,
+  "/assessments/exams/?exam_type=ENTRANCE&page_size=100"
+);
+const entranceResponse = page.waitForResponse((response) => {
+  const url = new URL(response.url());
+  return (
+    url.pathname.endsWith("/assessments/exams/") &&
+    url.searchParams.get("exam_type") === "ENTRANCE" &&
+    response.status() === 200
+  );
+});
+await page.getByRole("button", { name: "Entrance", exact: true }).click();
+await entranceResponse;
+await page.waitForTimeout(1300);
+check(
+  (await rows().count()) === Math.min(entranceTruth.results.length, 12),
+  "late Mock response cannot replace Entrance results"
+);
+await page.unroute("**/api/v1/assessments/exams/**", delayedMockFilter);
 await Promise.all([
   refetch(),
   page.getByRole("button", { name: "All", exact: true }).click(),

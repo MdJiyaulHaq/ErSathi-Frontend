@@ -151,16 +151,16 @@ try {
   await page.goto(`${FE}/contribute`, { waitUntil: "networkidle" });
   const truth0 = await queueTruth();
   const total0 = truth0.count;
+  const visibleCount = truth0.results.length;
   check(total0 >= 2, `API queue has ${total0} in_review (≥2 fixtures)`);
-  // Header shows the CURRENT index — after navigation it changes, so
-  // assert the total against the API count once we're positioned.
+  // The reviewer sees one bounded FIFO batch at a time.
   const idxApprove = await indexOf(qApprove);
   check(idxApprove >= 0, "approve fixture is in the queue");
   await goTo(idxApprove);
   await page
-    .getByText(new RegExp(`Review queue · ${idxApprove + 1} of ${total0}`))
+    .getByText(new RegExp(`Review queue · ${idxApprove + 1} of ${visibleCount}`))
     .waitFor();
-  check(true, `queue header: ${idxApprove + 1} of ${total0} (API truth)`);
+  check(true, `queue header: ${idxApprove + 1} of ${visibleCount} (visible batch)`);
   const t = await page.locator("main").innerText();
   check(/FIFO/.test(t), "question text rendered");
   check(/by test4/.test(t), "author shown");
@@ -175,7 +175,7 @@ try {
   console.log("== approve ==");
   await page.getByRole("button", { name: /Approve & publish/ }).click();
   // Queue count drops by one; the fixture leaves the queue.
-  await waitQueueCount(total0 - 1);
+  await waitQueueCount(visibleCount - 1);
   check(true, "approve → queue count decremented");
   const st = shell(
     `from questions.models import Question; ` +
@@ -199,7 +199,7 @@ try {
     .getByPlaceholder(/author sees this/i)
     .fill("Duplicate of an existing bank item.");
   await page.getByRole("button", { name: "Reject" }).click();
-  await waitQueueCount(total0 - 2);
+  await waitQueueCount(visibleCount - 2);
   check(true, "reject → queue count decremented");
   const st2 = shell(
     `from questions.models import Question; ` +

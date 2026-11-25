@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Download,
   ExternalLink,
@@ -103,6 +103,11 @@ function Materials() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const filtersKey = JSON.stringify([type, subjectId, chapterId, search]);
+  const filtersKeyRef = useRef(filtersKey);
+  useLayoutEffect(() => {
+    filtersKeyRef.current = filtersKey;
+  }, [filtersKey]);
 
   // Debounce the search box → server-side `search` param.
   useEffect(() => {
@@ -123,14 +128,21 @@ function Materials() {
   // subject-chip handler — this effect only fetches).
   useEffect(() => {
     if (subjectId === null) return;
+    let cancelled = false;
     listChapters(subjectId)
-      .then(setChapters)
+      .then((result) => {
+        if (!cancelled) setChapters(result);
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [subjectId]);
 
   function pickSubject(id: number | null) {
     if (id === subjectId) return;
     setLoading(true);
+    setError(false);
     setSubjectId(id);
     setChapterId(null);
     setChapters([]);
@@ -139,6 +151,7 @@ function Materials() {
   function pickChapter(id: number | null) {
     if (id === chapterId) return;
     setLoading(true);
+    setError(false);
     setChapterId(id);
   }
 
@@ -146,6 +159,7 @@ function Materials() {
   // filter-click handler; the debounced search keeps showing stale
   // results until fresh ones land (no spinner flicker).
   useEffect(() => {
+    let cancelled = false;
     listMaterials({
       material_type: type === "all" ? undefined : type,
       subject: subjectId ?? undefined,
@@ -153,17 +167,26 @@ function Materials() {
       search: search || undefined,
     })
       .then((p) => {
+        if (cancelled) return;
         setData(p);
         setPage(1);
         setHasMore(p.next !== null);
         setError(false);
       })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) setError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [type, subjectId, chapterId, search]);
 
   async function loadMore() {
     if (loadingMore) return;
+    const requestedFiltersKey = filtersKey;
     setLoadingMore(true);
     try {
       const p = await listMaterials({
@@ -173,6 +196,7 @@ function Materials() {
         search: search || undefined,
         page: page + 1,
       });
+      if (filtersKeyRef.current !== requestedFiltersKey) return;
       setData((prev) =>
         prev ? { ...p, results: [...prev.results, ...p.results] } : p
       );
@@ -197,7 +221,10 @@ function Materials() {
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setError(false);
+              setQuery(e.target.value);
+            }}
             placeholder="Search materials…"
             className="h-9 w-full rounded-xl border border-line bg-surface-raised pl-8 pr-3 text-[13px] shadow-card outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
           />
@@ -212,6 +239,7 @@ function Materials() {
         onChange={(k) => {
           if (k === type) return;
           setLoading(true);
+          setError(false);
           setType(k);
         }}
       />
@@ -326,6 +354,7 @@ function Materials() {
                   <BookmarkButton
                     model="studymaterial"
                     objectId={m.id}
+                    bookmarkId={m.bookmark_id}
                     className="-mr-1 -mt-1"
                   />
                 </div>

@@ -15,6 +15,7 @@ export type MaterialType =
 
 export interface StudyMaterial {
   id: number;
+  bookmark_id: string | null;
   title: string;
   description: string;
   material_type: MaterialType;

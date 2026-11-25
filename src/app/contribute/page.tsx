@@ -30,24 +30,15 @@ import { cn } from "@/lib/cn";
 import { LETTERS } from "@/lib/letters";
 import { CARD } from "@/lib/styles";
 
-/** Walk every page of the in-review queue — the FIFO backlog can
- *  exceed one page, and a truncated queue would fake a "Queue clear"
- *  once the loaded slice is decided. */
-async function fetchAllReviewPages(): Promise<Question[]> {
-  const all: Question[] = [];
-  let page = 1;
-  for (;;) {
-    const p = await listQuestions({
-      status: "in_review",
-      ordering: "created_at",
-      pageSize: 100,
-      page,
-    });
-    all.push(...p.results);
-    if (!p.next) break;
-    page += 1;
-  }
-  return all;
+/** Load one bounded FIFO batch; fetch the next batch only when this one is decided. */
+async function fetchReviewBatch(): Promise<Question[]> {
+  const page = await listQuestions({
+    status: "in_review",
+    ordering: "created_at",
+    pageSize: 100,
+    page: 1,
+  });
+  return page.results;
 }
 
 /** Content Manager review queue — the in-app replacement for the
@@ -90,12 +81,11 @@ function Contribute() {
 
   useEffect(() => {
     if (!canReview) return;
-    // The FIFO queue can exceed one page — walk every page so a
-    // backlog doesn't truncate the review list (and clearing the
-    // loaded slice doesn't fake a "Queue clear").
-    fetchAllReviewPages()
-      .then((all) => {
-        setQueue(all);
+    // Load only the first FIFO batch; more are fetched after this batch
+    // is decided, so "Queue clear" always follows a fresh page-one check.
+    fetchReviewBatch()
+      .then((batch) => {
+        setQueue(batch);
         setQueueError(false);
       })
       // Keep the failure visible — an empty queue on error would
@@ -106,7 +96,9 @@ function Contribute() {
   /* ---------- decisions ---------- */
 
   async function decide(decision: "approved" | "rejected") {
-    if (!q || busy) return;
+    const currentQueue = queue;
+    const currentQuestion = currentQueue?.[index];
+    if (!currentQueue || !currentQuestion || busy) return;
     if (decision === "rejected" && !comment.trim()) {
       setError("A comment is required when rejecting.");
       return;
@@ -114,13 +106,26 @@ function Contribute() {
     setBusy(true);
     setError(null);
     try {
-      await reviewQuestion(q.id, {
+      await reviewQuestion(currentQuestion.id, {
         decision,
         comment: comment.trim() || undefined,
       });
-      // Remove the decided item — the next one slides into view.
-      setQueue((qs) => qs?.filter((x) => x.id !== q.id) ?? qs);
-      setIndex((i) => Math.min(i, Math.max(0, (queue?.length ?? 1) - 2)));
+      const remaining = currentQueue.filter(
+        (item) => item.id !== currentQuestion.id
+      );
+      if (remaining.length > 0) {
+        setQueue(remaining);
+        setIndex((i) => Math.min(i, remaining.length - 1));
+      } else {
+        setQueue(null);
+        setQueueError(false);
+        setIndex(0);
+        try {
+          setQueue(await fetchReviewBatch());
+        } catch {
+          setQueueError(true);
+        }
+      }
       setComment("");
       setRejecting(false);
       // The review counter moved server-side — resync the meter.

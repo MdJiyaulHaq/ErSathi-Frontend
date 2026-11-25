@@ -71,14 +71,21 @@ function Exams() {
   // the pages already loaded (page_size=12), silently dropping exams
   // that live on later pages.
   useEffect(() => {
+    let cancelled = false;
     listExams(1, typeParam)
       .then((p) => {
+        if (cancelled) return;
         setData(p);
         setPage(1);
         setHasMore(p.next !== null);
         setError(false);
       })
-      .catch(() => setError(true));
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [typeParam]);
 
   async function loadMore() {
@@ -111,7 +118,10 @@ function Exams() {
         className="mb-5"
         options={FILTERS}
         value={filter}
-        onChange={setFilter}
+        onChange={(value) => {
+          setError(false);
+          setFilter(value);
+        }}
       />
 
       {error ? (

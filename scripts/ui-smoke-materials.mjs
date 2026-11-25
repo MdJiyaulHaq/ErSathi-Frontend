@@ -61,6 +61,8 @@ const seed = JSON.parse(
       "from study_materials.models import StudyMaterial; " +
       "from taxonomy.models import Chapter, Program, Field; " +
       "from taxonomy.models import Subject; " +
+      "from core.models import User; " +
+      "from django.contrib.auth.models import Group; " +
       "ch = Chapter.objects.get(id=34); " +
       "sub = ch.subject; " +
       "used = set(StudyMaterial.objects.values_list('subject_id', flat=True)) | " +
@@ -78,6 +80,10 @@ const seed = JSON.parse(
       "med_field = Field.objects.get(name='Medical'); " +
       "mbbs, made = Program.objects.get_or_create(" +
       "code='SMOKE-MBBS', defaults={'name': 'SMOKE MBBS', 'field': med_field}); " +
+      "cm, _ = User.objects.get_or_create(username='ui_smoke_materials_cm', " +
+      "defaults={'email': 'ui_smoke_materials_cm@example.com'}); " +
+      "cm.set_password('Test1234!'); cm.save(); " +
+      "Group.objects.get_or_create(name='Content Managers')[0].user_set.add(cm); " +
       "sy = StudyMaterial.objects.create(title='SMOKE foreign syllabus', " +
       "material_type='SYLLABUS', program=mbbs, " +
       "external_url='https://example.com/foreign'); " +
@@ -102,7 +108,9 @@ const cleanup = () =>
       "StudyMaterial.objects.filter(title__startswith='SMOKE').delete(); " +
       // SMOKE-prefixed program is always ours — delete it whether or
       // not this run created it (self-heals after a crashed run).
-      "Program.objects.filter(code='SMOKE-MBBS').delete()"
+      "Program.objects.filter(code='SMOKE-MBBS').delete(); " +
+      "from core.models import User; " +
+      "User.objects.filter(username='ui_smoke_materials_cm').delete()"
   );
 
 // ---------- login + render ----------
@@ -135,6 +143,31 @@ check(
   (await cards().count()) === Math.min(truth.results.length, 24),
   `page 1 renders up to 24 cards (API truth: ${truth.results.length})`
 );
+check(
+  truth.results.every(
+    (material) =>
+      material.bookmark_id === null || typeof material.bookmark_id === "string"
+  ),
+  "materials API supplies bookmark state"
+);
+check(
+  (await page.evaluate(
+    () =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.name.includes("/api/v1/bookmarks/")).length
+  )) === 0,
+  "material cards do not issue per-item bookmark lookups"
+);
+const profileReads = () =>
+  page.evaluate(
+    () =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.name.includes("/student-profiles/me/")).length
+  );
+const profileReadCount = await profileReads();
+check(profileReadCount === 1, "concurrent page profile reads are deduplicated");
 
 // ---------- type segmented filter ----------
 await Promise.all([
@@ -291,6 +324,43 @@ await Promise.all([
   page.getByPlaceholder("Search materials…").fill(""),
 ]);
 
+// Older search responses must not replace the results for a newer query.
+const raceRoute = async (route) => {
+  const url = new URL(route.request().url());
+  if (url.searchParams.get("search") === "Limits and Continuity") {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/study-materials/**", raceRoute);
+const oldSearchRequest = page.waitForRequest((request) => {
+  const url = new URL(request.url());
+  return (
+    url.pathname.endsWith("/study-materials/") &&
+    url.searchParams.get("search") === "Limits and Continuity"
+  );
+});
+await box.fill("Limits and Continuity");
+await oldSearchRequest;
+const latestSearchResponse = page.waitForResponse((response) => {
+  const url = new URL(response.url());
+  return (
+    url.pathname.endsWith("/study-materials/") &&
+    url.searchParams.get("search") === "zzz-no-such-material" &&
+    response.status() === 200
+  );
+});
+await box.fill("zzz-no-such-material");
+await latestSearchResponse;
+await page.waitForTimeout(1300);
+check(
+  (await cards().count()) === 0 &&
+    (await page.getByText("Nothing found").count()) === 1,
+  "late prior search cannot overwrite the latest empty results"
+);
+await page.unroute("**/api/v1/study-materials/**", raceRoute);
+await Promise.all([refetch(), box.fill("")]);
+
 // ---------- load more (seeds pushed catalog past page_size=24) ----------
 const allTruth = await apiGet(t5, "/study-materials/?page_size=100");
 if (allTruth.results.length > 24) {
@@ -326,8 +396,8 @@ await page.waitForFunction(
 );
 check(true, "bookmark toggles off");
 
-// ---------- privileged contrast (API truth — ui_student is CM) ----------
-const priv = await apiLogin("ui_student");
+// ---------- privileged contrast (temporary Content Manager fixture) ----------
+const priv = await apiLogin("ui_smoke_materials_cm");
 const privTruth = await apiGet(priv, "/study-materials/?page_size=100");
 check(
   privTruth.results.some((r) => r.id === seed.ina),
@@ -336,6 +406,16 @@ check(
 check(
   privTruth.results.some((r) => r.id === seed.sy),
   "privileged still sees foreign-program syllabus"
+);
+
+await page.getByRole("link", { name: "Exams", exact: true }).click();
+await page.getByRole("heading", { name: "Exams", level: 1 }).waitFor();
+await page.getByRole("link", { name: "Materials", exact: true }).click();
+await page.getByRole("heading", { name: "Materials", level: 1 }).waitFor();
+await cards().first().waitFor();
+check(
+  (await profileReads()) === profileReadCount,
+  "profile data is reused during in-app navigation"
 );
 
 // ---------- cleanup + console ----------

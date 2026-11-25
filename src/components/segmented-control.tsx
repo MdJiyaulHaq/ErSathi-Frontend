@@ -20,7 +20,10 @@ export function SegmentedControl<T extends string>({
 }) {
   return (
     <div
-      className={cn("inline-flex rounded-xl bg-surface-raised p-1", className)}
+      className={cn(
+        "inline-flex max-w-full overflow-x-auto rounded-xl bg-surface-raised p-1",
+        className
+      )}
     >
       {options.map((o) => (
         <button
@@ -29,7 +32,7 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(o.key)}
           aria-pressed={value === o.key}
           className={cn(
-            "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
+            "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
             value === o.key
               ? "bg-accent-soft text-accent shadow-sm"
               : "text-ink-tertiary hover:text-ink"

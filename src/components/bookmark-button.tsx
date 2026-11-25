@@ -10,18 +10,25 @@ import { cn } from "@/lib/cn";
 export function BookmarkButton({
   model,
   objectId,
+  bookmarkId: initialBookmarkId,
   className,
 }: {
   /** Friendly target name accepted by the API, e.g. "question". */
   model: string;
   objectId: number;
+  /** Pass when the caller already knows this target's bookmark state. */
+  bookmarkId?: string | null;
   className?: string;
 }) {
-  const [bookmarkId, setBookmarkId] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [bookmarkId, setBookmarkId] = useState<string | null>(
+    initialBookmarkId ?? null
+  );
+  const [loaded, setLoaded] = useState(initialBookmarkId !== undefined);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (initialBookmarkId !== undefined) return;
+
     let cancelled = false;
     getBookmark(model, objectId)
       .then((b) => {
@@ -34,7 +41,7 @@ export function BookmarkButton({
     return () => {
       cancelled = true;
     };
-  }, [model, objectId]);
+  }, [model, objectId, initialBookmarkId]);
 
   async function toggle() {
     if (busy || !loaded) return;
