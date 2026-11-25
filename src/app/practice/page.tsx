@@ -34,19 +34,45 @@ import { SessionSummary } from "./session-summary";
 import type { HistoryItem, PickMode, Result, Scope, Stage } from "./types";
 
 /** Session skeleton while the question set loads. */
-function SessionSkeleton() {
+function SessionSkeleton({
+  error,
+  onRetry,
+  onCancel,
+}: {
+  error: string | null;
+  onRetry: () => void;
+  onCancel: () => void;
+}) {
   return (
     <PageContainer>
-      <div className={cn(CARD, "p-6")}>
-        <Skeleton className="h-3 w-1/4" />
-        <Skeleton className="mt-3 h-5 w-full" />
-        <Skeleton className="mt-2 h-5 w-2/3" />
-        <div className="mt-6 space-y-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-12 rounded-xl" />
-          ))}
+      <button
+        onClick={onCancel}
+        className="mb-4 text-[13px] font-medium text-ink-secondary hover:text-ink"
+      >
+        Back to modes
+      </button>
+      {error ? (
+        <div role="alert" className={cn(CARD, "p-6")}>
+          <p className="text-[14px] text-ink-secondary">{error}</p>
+          <button
+            onClick={onRetry}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
         </div>
-      </div>
+      ) : (
+        <div className={cn(CARD, "p-6")}>
+          <Skeleton className="h-3 w-1/4" />
+          <Skeleton className="mt-3 h-5 w-full" />
+          <Skeleton className="mt-2 h-5 w-2/3" />
+          <div className="mt-6 space-y-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 rounded-xl" />
+            ))}
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }
@@ -59,8 +85,11 @@ function Practice() {
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [pickedSubject, setPickedSubject] = useState<Subject | null>(null);
   const [chapters, setChapters] = useState<Chapter[] | null>(null);
+  const [scopeError, setScopeError] = useState<string | null>(null);
+  const [pickerMessage, setPickerMessage] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>({ label: "Quick practice" });
   const [questions, setQuestions] = useState<Question[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -73,6 +102,8 @@ function Practice() {
   // click can pass the guard before the disabled render lands. The
   // backend has no unique constraint on attempts; the ref closes it.
   const submitLock = useRef(false);
+  const sessionRequestRef = useRef(0);
+  const pickerRequestRef = useRef(0);
   // PracticeSession lifecycle — resolves to the session id, or null
   // if creation failed (the sitting still runs sessionless). Ref not
   // state: it's a payload token, never rendered.
@@ -82,6 +113,7 @@ function Practice() {
 
   const searchParams = useSearchParams();
   const deepLink = useRef<string | null>(null);
+  const [deepLinkRetry, setDeepLinkRetry] = useState(0);
 
   useEffect(() => {
     getMyProfile()
@@ -89,6 +121,20 @@ function Practice() {
       .catch(() => setProfile(null))
       .finally(() => setProfileLoaded(true));
   }, []);
+
+  useEffect(
+    () => () => {
+      sessionRequestRef.current += 1;
+      pickerRequestRef.current += 1;
+      deepLink.current = null;
+      const pending = sessionPromiseRef.current;
+      sessionPromiseRef.current = null;
+      pending
+        ?.then((id) => (id ? abandonPracticeSession(id) : undefined))
+        .catch(() => {});
+    },
+    []
+  );
 
   /** Consume the pending session promise, then finish or abandon it.
    *  Consumption makes this idempotent — a completed sitting can't
@@ -112,6 +158,7 @@ function Practice() {
   function resetSession(nextScope: Scope) {
     setScope(nextScope);
     setQuestions(null);
+    setLoadError(null);
     setIndex(0);
     setSelected(null);
     setResult(null);
@@ -122,14 +169,17 @@ function Practice() {
   }
 
   function startSession(nextScope: Scope) {
+    const requestId = ++sessionRequestRef.current;
     endSession(true); // starting a new sitting abandons the old one
     deepLink.current = null; // a manual start supersedes pending deep links
+    setPickerMessage(null);
     resetSession(nextScope);
     practiceQuestions({
       count: profile?.practice_question_count ?? 10,
       ...nextScope,
     })
       .then((qs) => {
+        if (requestId !== sessionRequestRef.current) return;
         setQuestions(qs);
         // Create after the draw so question_count matches what was
         // actually served — and no session exists for an empty draw.
@@ -142,7 +192,13 @@ function Practice() {
           .then((s) => s.id)
           .catch(() => null);
       })
-      .catch(() => setQuestions([]));
+      .catch(() => {
+        if (requestId === sessionRequestRef.current) {
+          setLoadError(
+            "Couldn't load practice questions. Check your connection and try again."
+          );
+        }
+      });
   }
 
   // Deep links: ?question=N reviews one question (bookmark click-through);
@@ -155,13 +211,19 @@ function Practice() {
       const key = `q:${questionParam}`;
       if (deepLink.current === key) return;
       deepLink.current = key;
+      const requestId = ++sessionRequestRef.current;
       // Skeleton first — the old session must not stay interactive
       // while the question resolves (slow-network stale interaction).
       endSession(true);
       resetSession({ label: "Bookmarked question" });
       getQuestion(Number(questionParam))
         .then((question) => {
-          if (deepLink.current !== key) return; // superseded — drop it
+          if (
+            deepLink.current !== key ||
+            requestId !== sessionRequestRef.current
+          ) {
+            return;
+          }
           setQuestions([question]);
           sessionPromiseRef.current = createPracticeSession({
             chapter: question.chapter,
@@ -171,7 +233,13 @@ function Practice() {
             .catch(() => null);
         })
         .catch(() => {
-          if (deepLink.current === key) setStage("picker");
+          if (
+            deepLink.current === key &&
+            requestId === sessionRequestRef.current
+          ) {
+            setStage("picker");
+            setPickerMessage("Couldn't load that question. Try again.");
+          }
         });
       return;
     }
@@ -181,11 +249,17 @@ function Practice() {
       const key = `c:${chapterParam}`;
       if (deepLink.current === key) return;
       deepLink.current = key;
+      const requestId = ++sessionRequestRef.current;
       endSession(true);
       resetSession({ label: "Chapter practice" });
       getChapter(Number(chapterParam))
         .then((c) => {
-          if (deepLink.current !== key) return; // superseded — drop it
+          if (
+            deepLink.current !== key ||
+            requestId !== sessionRequestRef.current
+          ) {
+            return;
+          }
           startSession({
             subject: c.subject,
             chapter: c.id,
@@ -193,22 +267,54 @@ function Practice() {
           });
         })
         .catch(() => {
-          if (deepLink.current === key) setStage("picker");
+          if (
+            deepLink.current === key &&
+            requestId === sessionRequestRef.current
+          ) {
+            setStage("picker");
+            setPickerMessage("Couldn't load that chapter. Try again.");
+          }
         });
       return;
     }
 
     deepLink.current = null; // no deep-link params — next link refires
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, deepLinkRetry]);
 
   function loadSubjects(nextMode: PickMode) {
+    const requestId = ++pickerRequestRef.current;
     setPickMode(nextMode);
     setSubjects(null);
+    setScopeError(null);
+    setPickerMessage(null);
     setStage("subjects");
     listSubjects(profile?.program)
-      .then(setSubjects)
-      .catch(() => setSubjects([]));
+      .then((result) => {
+        if (requestId === pickerRequestRef.current) setSubjects(result);
+      })
+      .catch(() => {
+        if (requestId === pickerRequestRef.current) {
+          setScopeError("Couldn't load subjects. Check your connection and retry.");
+        }
+      });
+  }
+
+  function loadChapters(subject: Subject) {
+    const requestId = ++pickerRequestRef.current;
+    setPickedSubject(subject);
+    setChapters(null);
+    setScopeError(null);
+    setStage("chapters");
+    listChapters(subject.id)
+      .then((result) => {
+        if (requestId === pickerRequestRef.current) setChapters(result);
+      })
+      .catch(() => {
+        if (requestId === pickerRequestRef.current) {
+          setScopeError("Couldn't load chapters. Check your connection and retry.");
+        }
+      });
   }
 
   function pickSubject(s: Subject) {
@@ -216,12 +322,7 @@ function Practice() {
       startSession({ subject: s.id, label: s.name });
       return;
     }
-    setPickedSubject(s);
-    setChapters(null);
-    setStage("chapters");
-    listChapters(s.id)
-      .then(setChapters)
-      .catch(() => setChapters([]));
+    loadChapters(s);
   }
 
   const q = questions?.[index] ?? null;
@@ -300,10 +401,16 @@ function Practice() {
   }
 
   function backToPicker() {
+    sessionRequestRef.current += 1;
+    pickerRequestRef.current += 1;
     // Mid-session exit → abandon; already-finished makes it a no-op.
     endSession(true);
+    deepLink.current = null;
     setStage("picker");
     setQuestions(null);
+    setLoadError(null);
+    setScopeError(null);
+    setPickerMessage(null);
     setIndex(0);
     setSelected(null);
     setResult(null);
@@ -316,6 +423,12 @@ function Practice() {
       <ModePicker
         profile={profile}
         profileLoaded={profileLoaded}
+        error={pickerMessage}
+        onRetryError={() => {
+          setPickerMessage(null);
+          deepLink.current = null;
+          setDeepLinkRetry((attempt) => attempt + 1);
+        }}
         onQuick={() => startSession({ label: "Quick practice" })}
         onBySubject={() => loadSubjects("subject")}
         onByChapter={() => loadSubjects("chapter")}
@@ -328,6 +441,8 @@ function Practice() {
       <SubjectPicker
         pickMode={pickMode}
         subjects={subjects}
+        error={scopeError}
+        onRetry={() => loadSubjects(pickMode)}
         onBack={backToPicker}
         onPick={pickSubject}
       />
@@ -338,6 +453,10 @@ function Practice() {
     return (
       <ChapterPicker
         chapters={chapters}
+        error={scopeError}
+        onRetry={() => {
+          if (pickedSubject) loadChapters(pickedSubject);
+        }}
         onBack={() => loadSubjects("chapter")}
         onPick={(c) =>
           startSession({
@@ -352,7 +471,15 @@ function Practice() {
 
   /* ---- session stage: loading / empty / finished ---- */
 
-  if (questions === null) return <SessionSkeleton />;
+  if (questions === null) {
+    return (
+      <SessionSkeleton
+        error={loadError}
+        onRetry={() => startSession(scope)}
+        onCancel={backToPicker}
+      />
+    );
+  }
 
   if (questions.length === 0) {
     return (

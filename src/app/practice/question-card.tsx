@@ -99,6 +99,7 @@ export function QuestionCard({
                 key={o.id}
                 disabled={revealed}
                 onClick={() => onSelect(o.id)}
+                aria-pressed={isPicked}
                 className={cn(
                   "flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-[15px] transition-all",
                   !revealed && isPicked

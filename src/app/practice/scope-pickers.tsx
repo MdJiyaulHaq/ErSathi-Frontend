@@ -28,11 +28,15 @@ function ListSkeleton({ rows }: { rows: number }) {
 export function SubjectPicker({
   pickMode,
   subjects,
+  error,
+  onRetry,
   onBack,
   onPick,
 }: {
   pickMode: PickMode;
   subjects: Subject[] | null;
+  error: string | null;
+  onRetry: () => void;
   onBack: () => void;
   onPick: (s: Subject) => void;
 }) {
@@ -48,7 +52,17 @@ export function SubjectPicker({
       <h1 className="mt-3 text-[24px] font-semibold tracking-tight">
         {pickMode === "subject" ? "Pick a subject" : "Pick a subject first"}
       </h1>
-      {subjects === null ? (
+      {error ? (
+        <div role="alert" className="mt-8 rounded-xl border border-danger/30 bg-danger-soft p-4">
+          <p className="text-[14px] text-ink">{error}</p>
+          <button
+            onClick={onRetry}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
+      ) : subjects === null ? (
         <ListSkeleton rows={4} />
       ) : subjects.length === 0 ? (
         <p className="mt-8 text-[14px] text-ink-secondary">
@@ -78,10 +92,14 @@ export function SubjectPicker({
 /** Stage 3 — pick a chapter inside the chosen subject (by-chapter mode). */
 export function ChapterPicker({
   chapters,
+  error,
+  onRetry,
   onBack,
   onPick,
 }: {
   chapters: Chapter[] | null;
+  error: string | null;
+  onRetry: () => void;
   onBack: () => void;
   onPick: (c: Chapter) => void;
 }) {
@@ -97,7 +115,17 @@ export function ChapterPicker({
       <h1 className="mt-3 text-[24px] font-semibold tracking-tight">
         Pick a chapter
       </h1>
-      {chapters === null ? (
+      {error ? (
+        <div role="alert" className="mt-8 rounded-xl border border-danger/30 bg-danger-soft p-4">
+          <p className="text-[14px] text-ink">{error}</p>
+          <button
+            onClick={onRetry}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
+      ) : chapters === null ? (
         <ListSkeleton rows={5} />
       ) : chapters.length === 0 ? (
         <p className="mt-8 text-[14px] text-ink-secondary">

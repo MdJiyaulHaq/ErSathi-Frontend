@@ -25,13 +25,113 @@ check(true, "signed in");
 
 // ---------- 2. Preset → runner ----------
 console.log("== preset ==");
+let allowHistoryRetry = false;
+const failHistoryUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    !allowHistoryRetry &&
+    route.request().method() === "GET" &&
+    url.pathname.endsWith("/progress/practice-sessions/")
+  ) {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/progress/practice-sessions/**", failHistoryUntilRetry);
 await page.goto(`${FE}/practice`, { waitUntil: "networkidle" });
+await page.getByText("Couldn't load practice history.").waitFor();
+check(true, "practice history load failure is visible");
+const historyRetryResponse = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname.endsWith("/progress/practice-sessions/") &&
+    response.status() === 200
+);
+allowHistoryRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await historyRetryResponse;
+await page.getByText("Couldn't load practice history.").waitFor({
+  state: "hidden",
+});
+await page.unroute(
+  "**/api/v1/progress/practice-sessions/**",
+  failHistoryUntilRetry
+);
 const preset = page.locator("button", { hasText: "Quick practice" });
 await preset.waitFor();
 check(true, "'Quick practice' preset renders");
+
+console.log("== leaving during draw ==");
+const activeSessionsBefore = parseInt(
+  shell(
+    `from progress.models import PracticeSession; ` +
+      `print(PracticeSession.objects.filter(` +
+      `user__username='ui_student', status='in_progress').count())`
+  ).trim(),
+  10
+);
+const delayedPracticeDraw = async (route) => {
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  await route.continue();
+};
+await page.route("**/api/v1/questions/practice/**", delayedPracticeDraw);
+const drawResponse = page.waitForResponse((response) =>
+  new URL(response.url()).pathname.endsWith("/questions/practice/")
+);
+await preset.click();
+await page.locator('[class*="animate-pulse"]').first().waitFor();
+await page.getByRole("link", { name: "Home" }).click();
+await page.waitForURL(`${FE}/`);
+await drawResponse;
+await page.waitForTimeout(100);
+await page.unroute("**/api/v1/questions/practice/**", delayedPracticeDraw);
+const activeSessionsAfter = parseInt(
+  shell(
+    `from progress.models import PracticeSession; ` +
+      `print(PracticeSession.objects.filter(` +
+      `user__username='ui_student', status='in_progress').count())`
+  ).trim(),
+  10
+);
+check(
+  activeSessionsAfter === activeSessionsBefore,
+  "leaving during the question draw does not create a stray session"
+);
+await page.goto(`${FE}/practice`, { waitUntil: "networkidle" });
+await preset.waitFor();
+
+let failPracticeDraw = true;
+const failFirstPracticeDraw = async (route) => {
+  if (failPracticeDraw) {
+    failPracticeDraw = false;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/questions/practice/**", failFirstPracticeDraw);
 await preset.click();
 const options = page.locator("div.mt-5.flex.flex-col button");
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load practice questions/)
+  .waitFor();
+check(true, "practice draw failure is not presented as an empty question bank");
+await page.getByRole("button", { name: "Try again" }).click();
 await options.first().waitFor();
+await page.unroute(
+  "**/api/v1/questions/practice/**",
+  failFirstPracticeDraw
+);
 check(true, "runner renders question options");
 check(
   await page.getByRole("button", { name: "Exit" }).isVisible(),
@@ -72,7 +172,72 @@ await page.getByRole("button", { name: "Exit" }).click();
 await page.locator("button", { hasText: "Quick practice" }).waitFor();
 check(true, "Exit returns to the preset view");
 
-// ---------- 5. Deep links ----------
+// ---------- 5. Subject picker retry ----------
+console.log("== subject picker retry ==");
+let failSubjectRequest = true;
+const failFirstSubjectRequest = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failSubjectRequest &&
+    route.request().method() === "GET" &&
+    url.pathname.endsWith("/subjects/")
+  ) {
+    failSubjectRequest = false;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/subjects/**", failFirstSubjectRequest);
+await page.getByRole("button", { name: /By subject/ }).click();
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load subjects/)
+  .waitFor();
+check(true, "subject load failure is shown with a retry option");
+await page.getByRole("button", { name: "Try again" }).click();
+await page.getByRole("heading", { name: "Pick a subject" }).waitFor();
+await page.unroute("**/api/v1/subjects/**", failFirstSubjectRequest);
+await page.getByRole("button", { name: "Modes" }).click();
+await page.getByRole("button", { name: /By chapter/ }).click();
+await page.getByRole("heading", { name: "Pick a subject first" }).waitFor();
+let failChapterRequest = true;
+const failFirstChapterRequest = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failChapterRequest &&
+    route.request().method() === "GET" &&
+    url.pathname.includes("/chapters/")
+  ) {
+    failChapterRequest = false;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/subjects/**", failFirstChapterRequest);
+await page.locator("main button").nth(1).click();
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load chapters/)
+  .waitFor();
+check(true, "chapter load failure is shown with a retry option");
+await page.getByRole("button", { name: "Try again" }).click();
+await page.getByRole("heading", { name: "Pick a chapter" }).waitFor();
+await page.unroute("**/api/v1/subjects/**", failFirstChapterRequest);
+await page.getByRole("button", { name: "Subjects" }).click();
+await page.getByRole("button", { name: "Modes" }).click();
+await preset.waitFor();
+
+// ---------- 6. Deep links ----------
 console.log("== deep links ==");
 const qids = shell(
   `from questions.models import Question; ` +
@@ -82,6 +247,37 @@ const qids = shell(
   .trim()
   .split("|");
 const [q1, q2, q1Text] = qids;
+
+const QUESTION_DETAIL = /\/api\/v1\/questions\/\d+\//;
+let allowDeepLinkRetry = false;
+const failDeepLinkUntilRetry = async (route) => {
+  if (!allowDeepLinkRetry) {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route(QUESTION_DETAIL, failDeepLinkUntilRetry);
+await page.goto(`${FE}/practice?question=${q1}`, {
+  waitUntil: "networkidle",
+});
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load that question/)
+  .waitFor();
+check(true, "deep-link failure is recoverable from the picker");
+allowDeepLinkRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await options.first().waitFor();
+await page.unroute(QUESTION_DETAIL, failDeepLinkUntilRetry);
+check(true, "retry reloads the bookmarked question");
+await page.getByRole("button", { name: "Exit" }).click();
+await page.locator("button", { hasText: "Quick practice" }).waitFor();
+
 await page.goto(`${FE}/practice?question=${q1}`, {
   waitUntil: "networkidle",
 });
@@ -101,7 +297,7 @@ check(true, "second deep link also loads (guard reset)");
 await page.getByRole("button", { name: "Exit" }).click();
 await page.locator("button", { hasText: "Quick practice" }).waitFor();
 
-// ---------- 6. Stale-UI regression ----------
+// ---------- 7. Stale-UI regression ----------
 // A deep-link click must swap to the loading skeleton immediately —
 // the old view must not stay mounted/interactive while the question
 // fetch is in flight. goto() can't reproduce this (a fresh page has
@@ -114,7 +310,6 @@ shell(
     `BookmarkedItem.objects.get_or_create(user=u, question_id=${q1})`
 );
 await page.goto(`${FE}/bookmarks`, { waitUntil: "networkidle" });
-const QUESTION_DETAIL = /\/api\/v1\/questions\/\d+\//;
 await page.route(QUESTION_DETAIL, async (route) => {
   await new Promise((r) => setTimeout(r, 900));
   await route.continue();

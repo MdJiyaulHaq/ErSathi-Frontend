@@ -50,12 +50,16 @@ function ModeCard({
 export function ModePicker({
   profile,
   profileLoaded,
+  error,
+  onRetryError,
   onQuick,
   onBySubject,
   onByChapter,
 }: {
   profile: StudentProfile | null;
   profileLoaded: boolean;
+  error: string | null;
+  onRetryError: () => void;
   onQuick: () => void;
   onBySubject: () => void;
   onByChapter: () => void;
@@ -70,6 +74,20 @@ export function ModePicker({
             ? "Pick a mode — set your program in Profile for scoped sets"
             : "Loading your program…"}
       </p>
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3"
+        >
+          <p className="text-[13px] text-ink">{error}</p>
+          <button
+            onClick={onRetryError}
+            className="text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
+      )}
       <div className="mt-6 grid gap-3 md:grid-cols-3">
         <ModeCard
           icon={Shuffle}

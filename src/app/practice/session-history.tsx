@@ -33,17 +33,31 @@ export function SessionHistory() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     listPracticeSessions(PAGE_SIZE)
       .then((p) => {
+        if (cancelled) return;
         setSessions(p.results);
         setHasMore(p.next !== null);
+        setLoadError(false);
       })
-      .catch(() => setSessions([]));
-  }, []);
+      .catch(() => {
+        if (cancelled) return;
+        setSessions([]);
+        setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
 
   async function loadMore() {
+    setLoadMoreError(false);
     setLoadingMore(true);
     try {
       const p = await listPracticeSessions(PAGE_SIZE, page + 1);
@@ -51,10 +65,38 @@ export function SessionHistory() {
       setPage((x) => x + 1);
       setHasMore(p.next !== null);
     } catch {
-      // Page state untouched — button resets and can be retried.
+      setLoadMoreError(true);
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  if (loadError) {
+    return (
+      <section className="mt-8">
+        <h2 className="text-[13px] font-semibold uppercase tracking-wide text-ink-tertiary">
+          Practice history
+        </h2>
+        <div
+          role="alert"
+          className="mt-3 rounded-xl border border-danger/30 bg-danger-soft p-4"
+        >
+          <p className="text-[14px] text-ink-secondary">
+            Couldn&apos;t load practice history.
+          </p>
+          <button
+            onClick={() => {
+              setSessions(null);
+              setLoadError(false);
+              setReload((value) => value + 1);
+            }}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
+      </section>
+    );
   }
 
   if (!sessions?.length) return null;
@@ -109,6 +151,11 @@ export function SessionHistory() {
           <div className="flex justify-center border-t border-line px-5 py-3">
             <LoadMoreButton loading={loadingMore} onClick={loadMore} />
           </div>
+        )}
+        {loadMoreError && (
+          <p role="alert" className="px-5 pb-3 text-center text-[13px] text-danger">
+            Couldn&apos;t load more practice history. Try again.
+          </p>
         )}
       </section>
     </section>
