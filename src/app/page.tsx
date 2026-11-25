@@ -19,27 +19,62 @@ import { PageContainer } from "@/components/page-container";
 import { Skeleton } from "@/components/skeleton";
 import {
   api,
-  ChapterProgress,
-  getLeaderboardRank,
-  getMyProfile,
-  LeaderboardRow,
-  Paginated,
-  Streak,
-  StudentProfile,
-  TodayProgress,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { CARD } from "@/lib/styles";
 import { initialsOf } from "@/lib/initials";
 
 interface DashboardData {
-  streak: Streak | null;
-  today: TodayProgress | null;
-  allTime: LeaderboardRow | null;
+  streak: {
+    current_count: number;
+    longest_count: number;
+    last_active_date: string | null;
+  } | null;
+  today: {
+    date: string;
+    target: number;
+    answered: number;
+    correct: number;
+    remaining: number;
+    goal_met: boolean;
+    is_active: boolean;
+  } | null;
+  allTime: {
+    total_points: number;
+  } | null;
   weeklyRank: number | null;
-  leaders: LeaderboardRow[];
-  courses: ChapterProgress[];
-  me: StudentProfile | null;
+  leaders: {
+    user: string;
+    user_name: string;
+    avatar_url: string | null;
+    total_points: number;
+  }[];
+  courses: {
+    id: number;
+    chapter: number;
+    chapter_title: string;
+    chapter_number: number;
+    subject: number;
+    subject_name: string;
+    completion_percentage: number;
+    last_accessed: string;
+  }[];
+  me: {
+    first_name: string;
+    last_name: string;
+    university: string;
+    program_name: string;
+  } | null;
+}
+
+interface DashboardResponse {
+  streak: DashboardData["streak"];
+  today: DashboardData["today"];
+  all_time: DashboardData["allTime"];
+  weekly_rank: DashboardData["weeklyRank"];
+  weekly_leaders: DashboardData["leaders"];
+  courses: DashboardData["courses"];
+  profile: DashboardData["me"];
 }
 
 function greeting(name: string) {
@@ -121,45 +156,23 @@ function Dashboard() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const [streaks, today, allTime, weeklyRank, weeklyLeaders, courses, me] =
-        await Promise.all([
-          api
-            .get<Paginated<Streak>>(`/gamification/streaks/?user=${user.id}`)
-            .catch(() => null),
-          api
-            .get<TodayProgress>("/progress/study-goals/today/")
-            .catch(() => null),
-          api
-            .get<Paginated<LeaderboardRow>>(
-              `/gamification/leaderboard/?period=all_time&user=${user.id}`
-            )
-            .catch(() => null),
-          getLeaderboardRank("weekly", user.id).catch(() => null),
-          api
-            .get<Paginated<LeaderboardRow>>(
-              "/gamification/leaderboard/?period=weekly&page_size=3"
-            )
-            .catch(() => null),
-          api
-            .get<Paginated<ChapterProgress>>(
-              `/progress/chapter-progress/?ordering=-last_accessed&user=${user.id}&page_size=500`
-            )
-            .catch(() => null),
-          getMyProfile().catch(() => null),
-        ]);
+      const response = await api
+        .get<DashboardResponse>("/dashboard/")
+        .catch(() => null);
       if (cancelled) return;
-
-      setData({
-        streak: streaks?.results?.[0] ?? null,
-        today,
-        allTime: allTime?.results?.[0] ?? null,
-        weeklyRank: weeklyRank?.rank ?? null,
-        leaders: weeklyLeaders?.results ?? [],
-        courses: (courses?.results ?? [])
-          .filter((c) => c.completion_percentage < 100)
-          .slice(0, 3),
-        me,
-      });
+      setData(
+        response
+          ? {
+              streak: response.streak,
+              today: response.today,
+              allTime: response.all_time,
+              weeklyRank: response.weekly_rank,
+              leaders: response.weekly_leaders,
+              courses: response.courses,
+              me: response.profile,
+            }
+          : null
+      );
     })();
     return () => {
       cancelled = true;
@@ -357,10 +370,10 @@ function Dashboard() {
           ) : (
             <ul className="mt-4 space-y-2">
               {(data?.leaders ?? []).map((row, i) => {
-                const you = row.user === user?.id;
+                const you = row.user === String(user?.id);
                 return (
                   <li
-                    key={row.id}
+                    key={`${row.user}-${i}`}
                     className={`flex items-center gap-4 rounded-xl px-3 py-2.5 ${
                       you ? "bg-accent-soft ring-1 ring-accent/30" : ""
                     }`}
