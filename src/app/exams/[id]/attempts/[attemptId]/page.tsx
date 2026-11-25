@@ -39,11 +39,15 @@ function AttemptRunner() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   // Per-slot cumulative seconds for time_taken, and last-entered stamp.
   const slotTimes = useRef(new Map<number, number>());
   const slotSince = useRef(0);
   const submittedRef = useRef(false);
+  const autoSubmitRef = useRef(false);
+  const requestKey = `${examId}/${attemptId}`;
 
   const paper = attempt?.paper ?? [];
   const current: PaperQuestion | undefined = paper[idx];
@@ -56,25 +60,46 @@ function AttemptRunner() {
     try {
       const a = await getExamAttempt(examId, attemptId);
       setAttempt(a);
+      return a;
     } catch {
-      /* stale view is better than a crash */
+      return null;
     }
   }, [examId, attemptId]);
 
   useEffect(() => {
+    let cancelled = false;
+    let pending = 2;
+    const finishLoad = () => {
+      pending -= 1;
+      if (!cancelled && pending === 0) setLoadedKey(requestKey);
+    };
+    submittedRef.current = false;
+    autoSubmitRef.current = false;
     getExam(examId)
-      .then(setExam)
-      .catch(() => setError("Couldn't load the exam."));
+      .then((result) => {
+        if (!cancelled) setExam(result);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Couldn't load the exam.");
+      })
+      .finally(finishLoad);
     getExamAttempt(examId, attemptId)
-      .then(setAttempt)
+      .then((result) => {
+        if (!cancelled) setAttempt(result);
+      })
       .catch((e) =>
+        !cancelled &&
         setError(
           e instanceof ApiError && e.status === 404
             ? "Attempt not found."
             : "Couldn't load this attempt."
         )
-      );
-  }, [examId, attemptId]);
+      )
+      .finally(finishLoad);
+    return () => {
+      cancelled = true;
+    };
+  }, [examId, attemptId, reload, requestKey]);
 
   // Per-slot timing starts at mount (ref write inside an effect is allowed).
   useEffect(() => {
@@ -87,6 +112,7 @@ function AttemptRunner() {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setBusy(true);
+    setError(null);
     // Flush dwell on the open slot — pick()/goTo() only accrue on
     // answer/navigation, so the interval between the last event and
     // Submit would otherwise be dropped from time_taken. Re-answering
@@ -108,9 +134,14 @@ function AttemptRunner() {
     } catch (e) {
       // Deadline may have auto-submitted server-side on an earlier
       // action — refetch to land on the results view either way.
-      await refreshAttempt();
-      if (e instanceof ApiError && e.status !== 400) {
-        setError(firstError(e.body));
+      const latest = await refreshAttempt();
+      if (latest?.status !== "completed") {
+        submittedRef.current = false;
+        const fallback =
+          "Couldn't submit the exam. Your saved answers are safe; try again.";
+        setError(
+          e instanceof ApiError ? firstError(e.body, fallback) : fallback
+        );
       }
     } finally {
       setBusy(false);
@@ -126,7 +157,10 @@ function AttemptRunner() {
     const tick = () => {
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       setSecLeft(left);
-      if (left <= 0) doSubmit();
+      if (left <= 0 && !autoSubmitRef.current) {
+        autoSubmitRef.current = true;
+        doSubmit();
+      }
     };
     tick();
     const t = setInterval(tick, 1000);
@@ -186,13 +220,27 @@ function AttemptRunner() {
 
   /* ---------- render ---------- */
 
-  if (error && !attempt) {
+  if (error && (!attempt || !exam)) {
     return (
       <PageContainer className="py-16 text-center">
-        <p className="text-[15px] font-medium">{error}</p>
+        <p role="alert" className="text-[15px] font-medium">
+          {error}
+        </p>
+        <button
+          onClick={() => {
+            setExam(null);
+            setAttempt(null);
+            setError(null);
+            setLoadedKey(null);
+            setReload((value) => value + 1);
+          }}
+          className="mt-3 text-[14px] font-medium text-accent hover:text-accent-hover"
+        >
+          Try again
+        </button>
         <Link
           href={`/exams/${examId}`}
-          className="mt-2 inline-block text-[14px] font-medium text-accent hover:text-accent-hover"
+          className="mt-3 block text-[14px] font-medium text-accent hover:text-accent-hover"
         >
           Back to exam
         </Link>
@@ -200,7 +248,7 @@ function AttemptRunner() {
     );
   }
 
-  if (!attempt || !exam) {
+  if (loadedKey !== requestKey || !attempt || !exam) {
     return (
       <PageContainer>
         <div className={cn(CARD_RAISED, "p-6")}>
@@ -236,7 +284,10 @@ function AttemptRunner() {
       />
 
       {error && (
-        <p className="mb-3 flex items-center gap-1.5 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">
+        <p
+          role="alert"
+          className="mb-3 flex items-center gap-1.5 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger"
+        >
           <AlertTriangle size={14} /> {error}
         </p>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
   ChevronRight,
@@ -65,43 +65,53 @@ function Exams() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<ExamType | "all">("all");
   const [error, setError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const requestGeneration = useRef(0);
   const typeParam = filter === "all" ? undefined : filter;
 
   // Type filter is server-side — client-side filtering would only see
   // the pages already loaded (page_size=12), silently dropping exams
   // that live on later pages.
   useEffect(() => {
+    const requestId = ++requestGeneration.current;
     let cancelled = false;
     listExams(1, typeParam)
       .then((p) => {
-        if (cancelled) return;
+        if (cancelled || requestId !== requestGeneration.current) return;
         setData(p);
         setPage(1);
         setHasMore(p.next !== null);
         setError(false);
       })
       .catch(() => {
-        if (!cancelled) setError(true);
+        if (!cancelled && requestId === requestGeneration.current) {
+          setError(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [typeParam]);
+  }, [typeParam, reload]);
 
   async function loadMore() {
     if (loadingMore) return;
+    const requestId = requestGeneration.current;
+    const nextPage = page + 1;
+    setLoadMoreError(false);
     setLoadingMore(true);
     try {
-      const p = await listExams(page + 1, typeParam);
+      const p = await listExams(nextPage, typeParam);
+      if (requestId !== requestGeneration.current) return;
       setData((prev) =>
         prev ? { ...p, results: [...prev.results, ...p.results] } : p
       );
       setPage((x) => x + 1);
       setHasMore(p.next !== null);
     } catch {
-      // Keep the loaded results — Load more stays put for a retry.
+      if (requestId === requestGeneration.current) setLoadMoreError(true);
     } finally {
-      setLoadingMore(false);
+      if (requestId === requestGeneration.current) setLoadingMore(false);
     }
   }
 
@@ -119,15 +129,29 @@ function Exams() {
         options={FILTERS}
         value={filter}
         onChange={(value) => {
+          requestGeneration.current += 1;
+          setData(null);
+          setPage(1);
+          setHasMore(false);
+          setLoadingMore(false);
+          setLoadMoreError(false);
           setError(false);
           setFilter(value);
         }}
       />
 
       {error ? (
-        <p className="text-[14px] text-ink-tertiary">
-          Couldn&apos;t load exams — check your connection and retry.
-        </p>
+        <div role="alert" className="rounded-xl bg-danger-soft p-4">
+          <p className="text-[14px] text-ink-tertiary">
+            Couldn&apos;t load exams — check your connection and retry.
+          </p>
+          <button
+            onClick={() => setReload((value) => value + 1)}
+            className="mt-3 text-[13px] font-medium text-accent hover:text-accent-hover"
+          >
+            Try again
+          </button>
+        </div>
       ) : data === null ? (
         <ul className={cn(CARD_RAISED, "divide-y divide-line")}>
           {Array.from({ length: 5 }).map((_, i) => (
@@ -235,13 +259,24 @@ function Exams() {
 
       {hasMore && (
         <div className="mt-4 flex justify-center">
-          <button
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="rounded-xl bg-surface-raised px-4 py-2 text-[13px] font-medium text-accent shadow-card transition-colors hover:text-accent-hover disabled:opacity-50"
-          >
-            {loadingMore ? "Loading…" : "Load more"}
-          </button>
+          <div className="text-center">
+            {loadMoreError && (
+              <p role="alert" className="mb-2 text-[13px] text-danger">
+                Couldn&apos;t load more exams.
+              </p>
+            )}
+            <button
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="rounded-xl bg-surface-raised px-4 py-2 text-[13px] font-medium text-accent shadow-card transition-colors hover:text-accent-hover disabled:opacity-50"
+            >
+              {loadingMore
+                ? "Loading…"
+                : loadMoreError
+                  ? "Try again"
+                  : "Load more"}
+            </button>
+          </div>
         </div>
       )}
     </PageContainer>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -48,25 +48,53 @@ function ExamDetail() {
   const [attempts, setAttempts] = useState<ExamAttempt[] | null>(null);
   const [mode, setMode] = useState<FeedbackMode>("timed");
   const [starting, setStarting] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attemptsError, setAttemptsError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const startLock = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
     getExam(id)
       .then((e) => {
+        if (cancelled) return;
         setExam(e);
         setMode(e.feedback_mode);
+        setLoadedId(id);
       })
       .catch((e) => {
+        if (cancelled) return;
         if (e instanceof ApiError && e.status === 404) setNotFound(true);
         else setError("Couldn't load this exam.");
+        setLoadedId(id);
       });
     listExamAttempts(id)
-      .then(setAttempts)
-      .catch(() => setAttempts([]));
-  }, [id]);
+      .then((result) => {
+        if (!cancelled) setAttempts(result);
+      })
+      .catch(() => {
+        if (!cancelled) setAttemptsError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reload]);
+
+  function retryLoad() {
+    setExam(null);
+    setAttempts(null);
+    setLoadedId(null);
+    setNotFound(false);
+    setError(null);
+    setAttemptsError(false);
+    setReload((value) => value + 1);
+  }
 
   async function start() {
+    if (startLock.current || !canStart) return;
+    startLock.current = true;
     setStarting(true);
     setError(null);
     try {
@@ -76,11 +104,12 @@ function ExamDetail() {
       setError(
         e instanceof ApiError ? firstError(e.body) : "Couldn't start the exam."
       );
+      startLock.current = false;
       setStarting(false);
     }
   }
 
-  if (notFound) {
+  if (loadedId === id && notFound) {
     return (
       <PageContainer className="py-16 text-center">
         <p className="text-[15px] font-medium">Exam not found</p>
@@ -94,7 +123,23 @@ function ExamDetail() {
     );
   }
 
-  if (!exam) {
+  if (loadedId === id && error && !exam) {
+    return (
+      <PageContainer className="py-16 text-center">
+        <p role="alert" className="text-[15px] font-medium">
+          {error}
+        </p>
+        <button
+          onClick={retryLoad}
+          className="mt-3 text-[14px] font-medium text-accent hover:text-accent-hover"
+        >
+          Try again
+        </button>
+      </PageContainer>
+    );
+  }
+
+  if (loadedId !== id || !exam) {
     return (
       <PageContainer>
         <div className={cn(CARD_RAISED, "p-6")}>
@@ -116,7 +161,8 @@ function ExamDetail() {
     attempts?.filter((a) => a.status !== "in_progress") ?? [];
   const attemptsUsed = attempts?.length ?? 0;
   const capped = attemptsUsed >= exam.max_attempts && !inProgress;
-  const canStart = exam.is_open && !capped && !inProgress;
+  const canStart =
+    exam.is_open && attempts !== null && !attemptsError && !capped && !inProgress;
   const qCount = examQuestionCount(exam);
 
   return (
@@ -241,6 +287,23 @@ function ExamDetail() {
             <p className="mt-3 text-[13px] font-medium text-danger">{error}</p>
           )}
 
+          {attemptsError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-xl border border-danger/30 bg-danger-soft p-3"
+            >
+              <p className="text-[13px] text-ink">
+                Couldn&apos;t load your attempts. Retry before starting.
+              </p>
+              <button
+                onClick={retryLoad}
+                className="mt-2 text-[13px] font-medium text-accent hover:text-accent-hover"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
           <div className="mt-4 flex items-center gap-3">
             {inProgress ? (
               <Link
@@ -261,11 +324,19 @@ function ExamDetail() {
                 ) : (
                   <Play size={16} />
                 )}
-                {starting ? "Starting…" : "Start exam"}
+                {starting
+                  ? "Starting…"
+                  : attempts === null && !attemptsError
+                    ? "Loading attempts…"
+                    : "Start exam"}
               </button>
             )}
             <span className="text-[12px] text-ink-tertiary">
-              {!exam.is_open
+              {attemptsError
+                ? "Your attempt limit could not be verified."
+                : attempts === null
+                ? "Loading your attempts…"
+                : !exam.is_open
                 ? "This exam isn't open right now."
                 : capped
                   ? `All ${exam.max_attempts} attempt${exam.max_attempts > 1 ? "s" : ""} used.`

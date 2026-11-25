@@ -115,6 +115,17 @@ page.setDefaultTimeout(20000);
 const errors = [];
 const bad = [];
 attach(page, errors, bad);
+const injectedFailures = new Set();
+let injected503Count = 0;
+const failWith503 = async (route) => {
+  injectedFailures.add(route.request().url());
+  injected503Count += 1;
+  await route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: "{}",
+  });
+};
 
 const rows = () => page.locator("ul.divide-y li");
 const refetch = () =>
@@ -129,8 +140,39 @@ const refetch = () =>
 console.log("== list page ==");
 const t5 = await apiLogin("test5");
 await login(page, "test5");
+let allowExamListRetry = false;
+const failExamListUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    !allowExamListRetry &&
+    route.request().method() === "GET" &&
+    url.pathname.endsWith("/assessments/exams/")
+  ) {
+    await failWith503(route);
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/assessments/exams/**", failExamListUntilRetry);
 await page.goto(`${FE}/exams`, { waitUntil: "networkidle" });
 await page.getByRole("heading", { name: "Exams", level: 1 }).waitFor();
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load exams/)
+  .waitFor();
+check(true, "exam list failure is visible and retryable");
+const examListRetryResponse = page.waitForResponse(
+  (response) =>
+    new URL(response.url()).pathname.endsWith("/assessments/exams/") &&
+    response.status() === 200
+);
+allowExamListRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await examListRetryResponse;
+await page.unroute(
+  "**/api/v1/assessments/exams/**",
+  failExamListUntilRetry
+);
 check(true, "exams page renders");
 
 const allTruth = await apiGet(t5, "/assessments/exams/?page_size=100");
@@ -264,9 +306,47 @@ await Promise.all([
 
 // Load more appends the next page.
 if (allTruth.results.length > 12) {
+  let allowLoadMoreRetry = false;
+  const failSecondPageUntilRetry = async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      !allowLoadMoreRetry &&
+      route.request().method() === "GET" &&
+      url.pathname.endsWith("/assessments/exams/") &&
+      url.searchParams.get("page") === "2"
+    ) {
+      await failWith503(route);
+      return;
+    }
+    await route.continue();
+  };
+  await page.route(
+    "**/api/v1/assessments/exams/**",
+    failSecondPageUntilRetry
+  );
+  await page.getByRole("button", { name: "Load more" }).click();
+  await page.getByRole("alert").getByText(/Couldn't load more exams/).waitFor();
+  check(true, "load-more failure is visible");
+  const loadMoreRetryResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith("/assessments/exams/") &&
+      url.searchParams.get("page") === "2" &&
+      response.status() === 200
+    );
+  });
+  allowLoadMoreRetry = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await loadMoreRetryResponse;
+  await page.unroute(
+    "**/api/v1/assessments/exams/**",
+    failSecondPageUntilRetry
+  );
   await Promise.all([
-    refetch(),
-    page.getByRole("button", { name: "Load more" }).click(),
+    page.waitForFunction(
+      (n) => document.querySelectorAll("ul.divide-y li").length >= n,
+      Math.min(allTruth.results.length, 24)
+    ),
   ]);
   const expected = Math.min(allTruth.results.length, 24);
   await page.waitForFunction(
@@ -307,10 +387,89 @@ check(
 
 // ---------- 2. Detail page (student view) ----------
 console.log("== detail page ==");
+let allowDetailRetry = false;
+const failExamDetailUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    !allowDetailRetry &&
+    route.request().method() === "GET" &&
+    url.pathname === `/api/v1/assessments/exams/${listSeed.open}/`
+  ) {
+    await failWith503(route);
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/assessments/exams/**", failExamDetailUntilRetry);
 await page.goto(`${FE}/exams/${listSeed.open}`, { waitUntil: "networkidle" });
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load this exam/)
+  .waitFor();
+check(true, "exam detail load failure is visible and retryable");
+const detailRetryResponse = page.waitForResponse(
+  (response) =>
+    new URL(response.url()).pathname ===
+      `/api/v1/assessments/exams/${listSeed.open}/` &&
+    response.status() === 200
+);
+allowDetailRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await detailRetryResponse;
+await page.unroute(
+  "**/api/v1/assessments/exams/**",
+  failExamDetailUntilRetry
+);
 await page.getByRole("button", { name: "Start exam" }).waitFor();
 check(true, "detail renders with Start exam");
+await page.setViewportSize({ width: 390, height: 844 });
+check(
+  await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth
+  ),
+  "exam detail has no horizontal overflow at 390px"
+);
+await page.setViewportSize({ width: 1280, height: 900 });
 await shot(page, "x1-detail.png");
+
+let allowAttemptsRetry = false;
+const failAttemptsUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    !allowAttemptsRetry &&
+    route.request().method() === "GET" &&
+    url.pathname === `/api/v1/assessments/exams/${listSeed.open}/attempts/`
+  ) {
+    await failWith503(route);
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/assessments/exams/**", failAttemptsUntilRetry);
+await page.goto(`${FE}/exams/${listSeed.open}`, { waitUntil: "networkidle" });
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load your attempts/)
+  .waitFor();
+check(
+  await page.getByRole("button", { name: "Start exam" }).isDisabled(),
+  "starting is blocked until attempt history loads"
+);
+const attemptsRetryResponse = page.waitForResponse(
+  (response) =>
+    new URL(response.url()).pathname ===
+      `/api/v1/assessments/exams/${listSeed.open}/attempts/` &&
+    response.status() === 200
+);
+allowAttemptsRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await attemptsRetryResponse;
+await page.unroute(
+  "**/api/v1/assessments/exams/**",
+  failAttemptsUntilRetry
+);
+await page.getByRole("button", { name: "Start exam" }).waitFor();
+check(true, "attempt history retry restores the detail state");
 
 // Foreign-program exam → 404 for students.
 await page.goto(`${FE}/exams/${listSeed.past}`, { waitUntil: "networkidle" });
@@ -336,6 +495,53 @@ await page.waitForURL(/\/exams\/.+\/attempts\/.+/);
 check(true, "start → attempt page");
 const opt = page.locator("ul.space-y-2 li button").first();
 await opt.waitFor();
+const attemptId = new URL(page.url()).pathname.split("/").at(-1);
+const attemptApiPath =
+  `/api/v1/assessments/exams/${examId}/attempts/${attemptId}/`;
+let allowAttemptLoadRetry = false;
+const failAttemptLoadUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    !allowAttemptLoadRetry &&
+    route.request().method() === "GET" &&
+    url.pathname === attemptApiPath
+  ) {
+    await failWith503(route);
+    return;
+  }
+  await route.continue();
+};
+await page.route(
+  "**/api/v1/assessments/exams/**",
+  failAttemptLoadUntilRetry
+);
+await page.reload({ waitUntil: "networkidle" });
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't load this attempt/)
+  .waitFor();
+check(true, "attempt load failure is visible and retryable");
+const attemptRetryResponse = page.waitForResponse(
+  (response) =>
+    new URL(response.url()).pathname === attemptApiPath &&
+    response.status() === 200
+);
+allowAttemptLoadRetry = true;
+await page.getByRole("button", { name: "Try again" }).click();
+await attemptRetryResponse;
+await page.unroute(
+  "**/api/v1/assessments/exams/**",
+  failAttemptLoadUntilRetry
+);
+await opt.waitFor();
+await page.setViewportSize({ width: 390, height: 844 });
+check(
+  await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth
+  ),
+  "exam attempt has no horizontal overflow at 390px"
+);
+await page.setViewportSize({ width: 1280, height: 900 });
 check(true, "paper renders with options");
 await shot(page, "e2-attempt.png");
 
@@ -344,10 +550,36 @@ console.log("== submit ==");
 // Answering exercises the submit-time flush: the frontend re-sends
 // the open slot's accumulated dwell as time_taken before posting.
 await opt.click();
+let allowSubmitRetry = false;
+const failSubmitUntilRetry = async (route) => {
+  if (!allowSubmitRetry && route.request().method() === "POST") {
+    await failWith503(route);
+    return;
+  }
+  await route.continue();
+};
+await page.route(
+  /\/api\/v1\/assessments\/exams\/[^/]+\/attempts\/[^/]+\/submit\/$/,
+  failSubmitUntilRetry
+);
 await page.getByRole("button", { name: "Submit" }).click();
 await page
   .getByRole("button", { name: /Submit with \d+ unanswered/ })
   .click();
+await page
+  .getByRole("alert")
+  .getByText(/Couldn't submit the exam/)
+  .waitFor();
+check(true, "failed exam submission is visible and retryable");
+allowSubmitRetry = true;
+await page.getByRole("button", { name: "Submit" }).click();
+await page
+  .getByRole("button", { name: /Submit with \d+ unanswered/ })
+  .click();
+await page.unroute(
+  /\/api\/v1\/assessments\/exams\/[^/]+\/attempts\/[^/]+\/submit\/$/,
+  failSubmitUntilRetry
+);
 await page.waitForTimeout(2000);
 check(
   !(await page
@@ -356,6 +588,14 @@ check(
     .catch(() => false)),
   "submit accepted — Submit button gone"
 );
+await page.setViewportSize({ width: 390, height: 844 });
+check(
+  await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth
+  ),
+  "exam results have no horizontal overflow at 390px"
+);
+await page.setViewportSize({ width: 1280, height: 900 });
 await shot(page, "e3-submitted.png");
 const st = shell(
   `from assessments.models import ExamAttempt; ` +
@@ -375,8 +615,22 @@ check(/\|\s*[1-9]\d*\s*\//.test(st), `time_taken flushed — ${st}`);
 // its attempts sub-resource) — that's the behavior under test, not a
 // failure. Exclude those URLs; every OTHER 404 still counts.
 const foreignPrefix = `/assessments/exams/${listSeed.past}/`;
-const realBad = bad.filter((b) => !b.includes(foreignPrefix));
-const realErrors = errors.filter((e) => !e.includes("404"));
+const realBad = bad.filter(
+  (b) =>
+    !b.includes(foreignPrefix) &&
+    ![...injectedFailures].some((url) => b.includes(url))
+);
+let remainingInjected503s = injected503Count;
+const realErrors = errors.filter((e) => {
+  if (
+    remainingInjected503s > 0 &&
+    e.includes("server responded with a status of 503")
+  ) {
+    remainingInjected503s -= 1;
+    return false;
+  }
+  return !e.includes("404");
+});
 check(
   realErrors.length === 0,
   `no console/page errors${realErrors.length ? ": " + realErrors[0] : ""}`
