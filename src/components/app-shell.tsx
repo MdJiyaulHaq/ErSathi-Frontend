@@ -15,7 +15,11 @@ import {
   Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { getMyProfile, StudentProfile } from "@/lib/api";
+import {
+  getMyProfile,
+  PROFILE_UPDATED_EVENT,
+  StudentProfile,
+} from "@/lib/api";
 import { initialsOf } from "@/lib/initials";
 import { initUIPrefs } from "@/lib/ui-prefs";
 import { useAuth } from "@/components/auth-gate";
@@ -102,6 +106,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     getMyProfile()
       .then(setMyProfile)
       .catch(() => {});
+  }, []);
+  useEffect(() => {
+    const onProfileUpdated = (event: Event) => {
+      setMyProfile((event as CustomEvent<StudentProfile>).detail);
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
+    return () =>
+      window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
   }, []);
   const avatarUrl = myProfile?.avatar ?? null;
   const initials = initialsOf(

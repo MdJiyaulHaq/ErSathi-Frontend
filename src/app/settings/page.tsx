@@ -97,6 +97,8 @@ function Settings() {
   const user = useAuth();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const [profileRetry, setProfileRetry] = useState(0);
   const [activeSection, setActiveSection] = useState("profile");
   const fileRef = useRef<HTMLInputElement>(null);
   // Muted while a rail click drives the scroll — the clicked section
@@ -112,11 +114,21 @@ function Settings() {
   } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     getMyProfile()
-      .then(setProfile)
-      .catch(() => setProfile(null))
-      .finally(() => setLoaded(true));
-  }, []);
+      .then((result) => {
+        if (!cancelled) setProfile(result);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileRetry]);
 
   // Scrollspy — each section owns the band [its top, next section's
   // top). A probe at 40% of the viewport picks whichever band it
@@ -215,6 +227,28 @@ function Settings() {
             <Skeleton className="mt-4" style={{ height: h - 48 }} />
           </div>
         ))}
+      </PageContainer>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <PageContainer size="wide">
+        <h1 className="text-[24px] font-semibold tracking-tight">Settings</h1>
+        <p role="alert" className="mt-4 text-[14px] text-danger">
+          Couldn&apos;t load your profile. Your settings haven&apos;t been changed.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setProfileError(false);
+            setLoaded(false);
+            setProfileRetry((retry) => retry + 1);
+          }}
+          className="mt-3 inline-flex h-10 items-center rounded-xl border border-line bg-background px-4 text-[14px] font-medium text-ink-secondary hover:border-accent/50 hover:text-ink"
+        >
+          Try again
+        </button>
       </PageContainer>
     );
   }

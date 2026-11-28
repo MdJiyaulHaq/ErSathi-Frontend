@@ -4,9 +4,10 @@
  * consumers keep `from "@/lib/api"`.
  */
 
-import { api, getAccessToken } from "./client";
+import { ApiError, api, getAccessToken } from "./client";
 
 const PROFILE_CACHE_TTL = 30_000;
+const PROFILE_UPDATED_EVENT = "ersathi:student-profile-updated";
 
 let profileCache: {
   token: string | null;
@@ -19,12 +20,6 @@ let profileRequest: {
 } | null = null;
 let profileGeneration = 0;
 
-function invalidateProfileCache() {
-  profileGeneration += 1;
-  profileCache = null;
-  profileRequest = null;
-}
-
 function cacheProfile(token: string | null, profile: StudentProfile) {
   profileGeneration += 1;
   profileCache = {
@@ -33,6 +28,11 @@ function cacheProfile(token: string | null, profile: StudentProfile) {
     expiresAt: Date.now() + PROFILE_CACHE_TTL,
   };
   profileRequest = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(PROFILE_UPDATED_EVENT, { detail: profile })
+    );
+  }
 }
 
 export interface StudentProfilePayload {
@@ -40,13 +40,17 @@ export interface StudentProfilePayload {
   first_name?: string;
   last_name?: string;
   university?: string;
+  show_feedback_immediately?: boolean;
+  practice_question_count?: number;
 }
 
 export async function createStudentProfile(
   payload: StudentProfilePayload
-): Promise<void> {
-  await api.post("/student-profiles/", payload);
-  invalidateProfileCache();
+): Promise<StudentProfile> {
+  const token = getAccessToken();
+  const profile = await api.post<StudentProfile>("/student-profiles/", payload);
+  if (token === getAccessToken()) cacheProfile(token, profile);
+  return profile;
 }
 
 export interface StudentProfilePatch {
@@ -137,11 +141,21 @@ export async function getMyProfile(): Promise<StudentProfile | null> {
       }
       return profile;
     })
-    .catch(() => null);
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
   const pending = { token, promise };
   profileRequest = pending;
-  void promise.then(() => {
-    if (profileRequest === pending) profileRequest = null;
-  });
+  void promise.then(
+    () => {
+      if (profileRequest === pending) profileRequest = null;
+    },
+    () => {
+      if (profileRequest === pending) profileRequest = null;
+    }
+  );
   return promise;
 }
+
+export { PROFILE_UPDATED_EVENT };

@@ -21,12 +21,29 @@ export function ContributorSection() {
   const [cmWhy, setCmWhy] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState(false);
+  const [statusRetry, setStatusRetry] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     getContributorStatus()
-      .then(setContrib)
-      .catch(() => setContrib(null));
-  }, []);
+      .then((status) => {
+        if (!cancelled) setContrib(status);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setContrib(null);
+          setStatusError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStatusLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [statusRetry]);
 
   /** Pull the first field error out of a DRF ValidationError body. */
   function apiErrText(err: unknown): string {
@@ -84,7 +101,26 @@ export function ContributorSection() {
       title="Contributor program"
       hint="Author questions and grow toward Content Manager"
     >
-      {!contrib ? (
+      {statusLoading ? (
+        <p className="text-[13px] text-ink-secondary">
+          Loading contributor status…
+        </p>
+      ) : statusError ? (
+        <div role="alert" className="text-[13px] text-danger">
+          <p>Couldn&apos;t load contributor status.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusLoading(true);
+              setStatusError(false);
+              setStatusRetry((retry) => retry + 1);
+            }}
+            className="mt-2 font-semibold underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : !contrib ? (
         <p className="text-[13px] text-ink-secondary">
           Couldn&apos;t load contributor status.
         </p>

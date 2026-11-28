@@ -24,7 +24,7 @@ const COUNTRY_CODES = [
   { dial: "+973", iso: "BH" },
   { dial: "+975", iso: "BT" },
   { dial: "+55", iso: "BR" },
-  { dial: "+1", iso: "CA" },
+  { dial: "+1", iso: "US/CA" },
   { dial: "+86", iso: "CN" },
   { dial: "+20", iso: "EG" },
   { dial: "+33", iso: "FR" },
@@ -63,7 +63,6 @@ const COUNTRY_CODES = [
   { dial: "+971", iso: "AE" },
   { dial: "+380", iso: "UA" },
   { dial: "+44", iso: "GB" },
-  { dial: "+1", iso: "US" },
   { dial: "+84", iso: "VN" },
 ] as const;
 
@@ -291,6 +290,7 @@ function Fields({
     >
       <FieldRow label="First name">
         <input
+          required
           value={firstName}
           onChange={(e) => setFirstName(e.target.value)}
           className={INPUT}
@@ -299,6 +299,7 @@ function Fields({
       </FieldRow>
       <FieldRow label="Last name">
         <input
+          required
           value={lastName}
           onChange={(e) => setLastName(e.target.value)}
           className={INPUT}
@@ -307,6 +308,7 @@ function Fields({
       </FieldRow>
       <FieldRow label="University">
         <input
+          required
           value={university}
           onChange={(e) => setUniversity(e.target.value)}
           className={INPUT}
@@ -317,6 +319,7 @@ function Fields({
         <div className="flex gap-2">
           <CountrySelect value={countryIso} onChange={setCountryIso} />
           <input
+            required
             value={phoneLocal}
             onChange={(e) =>
               // Digits only — a leading + is kept as the escape

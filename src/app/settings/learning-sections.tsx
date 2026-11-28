@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, CheckCircle2, GraduationCap, Stethoscope, Zap } from "lucide-react";
 import {
   createStudentProfile,
   Field as StudyField,
-  getMyProfile,
   listFields,
   listPrograms,
   Program,
@@ -36,8 +35,18 @@ export function LearningSections({
 }) {
   // stream
   const [fields, setFields] = useState<StudyField[]>([]);
+  const [fieldsLoading, setFieldsLoading] = useState(true);
+  const [fieldsError, setFieldsError] = useState(false);
+  const [fieldsRetry, setFieldsRetry] = useState(0);
   const [programs, setPrograms] = useState<Program[]>([]);
+  const [programsLoading, setProgramsLoading] = useState(false);
+  const [programsError, setProgramsError] = useState(false);
+  const [programsRetry, setProgramsRetry] = useState(0);
   const [fieldId, setFieldId] = useState<number | null>(null);
+  const [savedFieldLoading, setSavedFieldLoading] = useState(profile !== null);
+  const [savedFieldError, setSavedFieldError] = useState(false);
+  const [savedFieldRetry, setSavedFieldRetry] = useState(0);
+  const savedFieldRequest = useRef(0);
   // Lazy-seeded from the profile prop — stable at mount (the page
   // only renders children once loaded), and saves keep this in sync.
   const [programId, setProgramId] = useState<number | null>(
@@ -58,29 +67,81 @@ export function LearningSections({
   const [note, setNote] = useState<Note | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     listFields()
-      .then(setFields)
-      .catch(() => {});
-  }, []);
+      .then((result) => {
+        if (!cancelled) setFields(result);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFields([]);
+          setFieldsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFieldsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fieldsRetry]);
 
   // Derive the selected field once programs load for the saved program.
   useEffect(() => {
-    if (profile && fieldId === null) {
-      listPrograms()
-        .then((all) => {
-          const cur = all.find((p) => p.id === profile.program);
-          if (cur) setFieldId(cur.field);
-        })
-        .catch(() => {});
-    }
-  }, [profile, fieldId]);
+    if (!profile || fieldId !== null) return;
+    let cancelled = false;
+    const requestId = ++savedFieldRequest.current;
+    listPrograms()
+      .then((all) => {
+        if (cancelled || savedFieldRequest.current !== requestId) return;
+        const cur = all.find((p) => p.id === profile.program);
+        if (cur) {
+          setPrograms([]);
+          setProgramsError(false);
+          setProgramsLoading(true);
+          setFieldId(cur.field);
+        } else {
+          setSavedFieldError(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && savedFieldRequest.current === requestId) {
+          setSavedFieldError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled && savedFieldRequest.current === requestId) {
+          setSavedFieldLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+      if (savedFieldRequest.current === requestId) {
+        savedFieldRequest.current += 1;
+      }
+    };
+  }, [profile, fieldId, savedFieldRetry]);
 
   useEffect(() => {
-    if (!fieldId) return;
+    if (fieldId === null) return;
+    let cancelled = false;
     listPrograms(fieldId)
-      .then(setPrograms)
-      .catch(() => setPrograms([]));
-  }, [fieldId]);
+      .then((result) => {
+        if (!cancelled) setPrograms(result);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPrograms([]);
+          setProgramsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProgramsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fieldId, programsRetry]);
 
   async function saveStream(e: React.FormEvent) {
     e.preventDefault();
@@ -88,23 +149,47 @@ export function LearningSections({
     setBusy("stream");
     setNote(null);
     try {
-      if (profile) {
-        const updated = await updateMyProfile({ program: programId });
-        setProfile(updated);
-      } else {
-        await createStudentProfile({ program: programId });
-        setProfile(await getMyProfile());
-      }
+      const updated = profile
+        ? await updateMyProfile({ program: programId })
+        : await createStudentProfile({ program: programId });
+      setProfile(updated);
       setNote({ key: "stream", ok: true, text: "Study stream updated." });
       setStreamEditing(false);
     } catch {
       setNote({ key: "stream", ok: false, text: "Could not update stream." });
+    } finally {
+      setBusy(null);
     }
-    setBusy(null);
+  }
+
+  function retryFields() {
+    setFieldsLoading(true);
+    setFieldsError(false);
+    setFieldsRetry((retry) => retry + 1);
+  }
+
+  function retrySavedField() {
+    setSavedFieldLoading(true);
+    setSavedFieldError(false);
+    setSavedFieldRetry((retry) => retry + 1);
+  }
+
+  function retryPrograms() {
+    setPrograms([]);
+    setProgramsLoading(true);
+    setProgramsError(false);
+    setProgramsRetry((retry) => retry + 1);
   }
 
   function cancelStream() {
     // fieldId=null re-derives the saved field via the lazy effect.
+    setPrograms([]);
+    setProgramsError(false);
+    setProgramsLoading(false);
+    if (profile) {
+      setSavedFieldLoading(true);
+      setSavedFieldError(false);
+    }
     setFieldId(null);
     setProgramId(profile?.program ?? null);
     setNote(null);
@@ -117,28 +202,34 @@ export function LearningSections({
     setNote(null);
     try {
       if (!profile) {
-        if (!programId) {
+        if (programId === null) {
           setNote({
             key: "prefs",
             ok: false,
             text: "Pick your study stream first.",
           });
-          setBusy(null);
           return;
         }
-        await createStudentProfile({ program: programId });
+        const created = await createStudentProfile({
+          program: programId,
+          show_feedback_immediately: instant,
+          practice_question_count: sessionLen,
+        });
+        setProfile(created);
+      } else {
+        const updated = await updateMyProfile({
+          show_feedback_immediately: instant,
+          practice_question_count: sessionLen,
+        });
+        setProfile(updated);
       }
-      const updated = await updateMyProfile({
-        show_feedback_immediately: instant,
-        practice_question_count: sessionLen,
-      });
-      setProfile(updated);
       setNote({ key: "prefs", ok: true, text: "Preference saved." });
       setPrefsEditing(false);
     } catch {
       setNote({ key: "prefs", ok: false, text: "Could not save preference." });
+    } finally {
+      setBusy(null);
     }
-    setBusy(null);
   }
 
   function cancelPrefs() {
@@ -175,56 +266,123 @@ export function LearningSections({
           }
         >
           <form onSubmit={saveStream}>
-            <div className="grid grid-cols-2 gap-3">
-              {fields.map((f) => {
-                const Icon =
-                  f.name === "Medical"
-                    ? Stethoscope
-                    : f.name === "Engineering"
-                      ? GraduationCap
-                      : BookOpen;
-                const active = fieldId === f.id;
-                return (
-                  <button
-                    type="button"
-                    key={f.id}
-                    onClick={() => {
-                      setFieldId(f.id);
-                      setProgramId(null);
-                    }}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-xl border p-3.5 text-[14px] font-medium transition-colors",
-                      active
-                        ? "border-accent bg-accent-soft text-accent"
-                        : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
-                    )}
-                  >
-                    <Icon size={20} />
-                    {f.name}
-                  </button>
-                );
-              })}
-            </div>
+            {fieldsLoading ? (
+              <p className="text-[13px] text-ink-secondary">
+                Loading study fields…
+              </p>
+            ) : fieldsError ? (
+              <div role="alert" className="text-[13px] text-danger">
+                <p>Couldn&apos;t load study fields.</p>
+                <button
+                  type="button"
+                  onClick={retryFields}
+                  className="mt-2 font-semibold underline"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {fields.map((f) => {
+                  const Icon =
+                    f.name === "Medical"
+                      ? Stethoscope
+                      : f.name === "Engineering"
+                        ? GraduationCap
+                        : BookOpen;
+                  const active = fieldId === f.id;
+                  return (
+                    <button
+                      type="button"
+                      key={f.id}
+                      onClick={() => {
+                        savedFieldRequest.current += 1;
+                        setSavedFieldLoading(false);
+                        setSavedFieldError(false);
+                        if (fieldId !== f.id) {
+                          setPrograms([]);
+                          setProgramsError(false);
+                          setProgramsLoading(true);
+                          setFieldId(f.id);
+                        }
+                        setProgramId(null);
+                      }}
+                      aria-pressed={active}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 rounded-xl border p-3.5 text-[14px] font-medium transition-colors",
+                        active
+                          ? "border-accent bg-accent-soft text-accent"
+                          : "border-line bg-background text-ink-secondary hover:border-accent/50 hover:text-ink"
+                      )}
+                    >
+                      <Icon size={20} />
+                      {f.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {savedFieldLoading && (
+              <p className="mt-3 text-[13px] text-ink-secondary">
+                Loading your saved study field…
+              </p>
+            )}
+            {savedFieldError && fieldId === null && (
+              <div role="alert" className="mt-3 text-[13px] text-danger">
+                <p>Couldn&apos;t load your saved study field.</p>
+                <button
+                  type="button"
+                  onClick={retrySavedField}
+                  className="mt-2 font-semibold underline"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
             {fieldId !== null && (
               <div className="mt-3">
-                <FieldRow label="Program">
-                  <Select
-                    options={programs.map((p) => ({
-                      value: p.id,
-                      label: p.name,
-                    }))}
-                    value={programId}
-                    onChange={setProgramId}
-                    placeholder="Select your program"
-                  />
-                </FieldRow>
+                {programsLoading ? (
+                  <p className="text-[13px] text-ink-secondary">
+                    Loading programs…
+                  </p>
+                ) : programsError ? (
+                  <div role="alert" className="text-[13px] text-danger">
+                    <p>Couldn&apos;t load programs for this field.</p>
+                    <button
+                      type="button"
+                      onClick={retryPrograms}
+                      className="mt-2 font-semibold underline"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : (
+                  <FieldRow label="Program">
+                    <Select
+                      options={programs.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                      }))}
+                      value={programId}
+                      onChange={setProgramId}
+                      placeholder="Select your program"
+                    />
+                  </FieldRow>
+                )}
               </div>
             )}
             <FormActions
               submitLabel="Update stream"
               busy={busy === "stream"}
-              disabled={!programId}
+              disabled={
+                !programId ||
+                fieldsLoading ||
+                fieldsError ||
+                (savedFieldLoading && fieldId === null) ||
+                (savedFieldError && fieldId === null) ||
+                programsLoading ||
+                programsError
+              }
               onCancel={cancelStream}
               className="mt-4"
             />

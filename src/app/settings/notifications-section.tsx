@@ -11,13 +11,30 @@ export function NotificationsSection() {
   const [unread, setUnread] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     api
       .get<{ unread: number }>("/notifications/unread_count/")
-      .then((r) => setUnread(r.unread))
-      .catch(() => setUnread(null));
-  }, []);
+      .then((r) => {
+        if (!cancelled) setUnread(r.unread);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUnread(null);
+          setLoadError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [retry]);
 
   async function markAllRead() {
     setBusy(true);
@@ -40,8 +57,23 @@ export function NotificationsSection() {
     >
       <div className="flex items-center justify-between gap-4">
         <p className="text-[14px] text-ink-secondary">
-          {unread === null ? (
-            "Couldn't load notifications"
+          {loading ? (
+            "Loading notifications…"
+          ) : loadError || unread === null ? (
+            <>
+              Couldn&apos;t load notifications.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError(false);
+                  setRetry((value) => value + 1);
+                }}
+                className="font-semibold underline"
+              >
+                Try again
+              </button>
+            </>
           ) : unread === 0 ? (
             "You're all caught up"
           ) : (

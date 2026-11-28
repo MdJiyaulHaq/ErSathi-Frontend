@@ -12,12 +12,23 @@
  *   8. Appearance applies theme/zoom instantly, then restores
  *   9. Danger dialog requireText gate (never actually deletes)
  *  10. Hash deep-link scroll + rail click scrollspy
+ *  11. API-load failure/retry paths + profile creation recovery
  *
  * Run:  npm run test:ui:settings
  * Needs: next dev on :3000, backend on :8000, ui_student fixture.
  */
 import { chromium } from "playwright";
-import { FE, shell, check, shot, summary, login, attach } from "./_harness.mjs";
+import {
+  FE,
+  apiGet,
+  apiLogin,
+  shell,
+  check,
+  shot,
+  summary,
+  login,
+  attach,
+} from "./_harness.mjs";
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -63,6 +74,10 @@ check(true, "profile shows collapsible summary");
 await page.getByRole("button", { name: "Edit Profile" }).click();
 await page.locator("#profile input:not([type=file])").first().waitFor();
 check(true, "profile editor opens");
+check(
+  await page.locator("#profile input[required]").count() === 4,
+  "profile editor presents required identity fields"
+);
 await page
   .locator("#profile")
   .getByRole("button", { name: "Cancel" })
@@ -78,6 +93,13 @@ await page.setInputFiles('#profile input[type="file"]', {
 });
 await page.getByText("Photo updated.").waitFor();
 check(true, "avatar upload succeeds");
+await page.waitForFunction(() => {
+  const settingsAvatar = document.querySelector("#profile img");
+  const topbarAvatar = document.querySelector('header a[aria-label="Profile"] img');
+  return settingsAvatar && topbarAvatar &&
+    settingsAvatar.getAttribute("src") === topbarAvatar.getAttribute("src");
+});
+check(true, "topbar avatar updates after photo upload");
 
 // ---------- 3. Password ----------
 console.log("== password ==");
@@ -115,6 +137,12 @@ check(
   (await page.locator('#stream button[aria-pressed="true"]').count()) >= 1,
   "saved field is pre-selected in stream editor"
 );
+const savedFieldName = await page
+  .locator('#stream button[aria-pressed="true"]')
+  .innerText();
+await page.locator("#stream").getByRole("button", { name: savedFieldName }).click();
+await page.locator('#stream button[aria-haspopup="listbox"]').waitFor();
+check(true, "reselecting the current field keeps its programs available");
 await page
   .locator("#stream")
   .getByRole("button", { name: "Cancel" })
@@ -265,6 +293,375 @@ check(
   `no failed requests${bad.length ? " — " + bad.slice(0, 3).join(" | ") : ""}`
 );
 
+// ---------- 11. Recover from Settings data-load failures ----------
+console.log("== load failure recovery ==");
+let failProfile = true;
+const failProfileUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failProfile &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/student-profiles/me/"
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/student-profiles/me/**", failProfileUntilRetry);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("alert").filter({
+  hasText: "Couldn't load your profile",
+}).waitFor();
+check(true, "profile load failure is distinct and visible");
+const profileRetry = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/student-profiles/me/" &&
+    response.status() === 200
+);
+failProfile = false;
+await page.getByRole("button", { name: "Try again" }).click();
+await profileRetry;
+await page.getByRole("button", { name: "Edit Profile" }).waitFor();
+check(true, "profile can be retried successfully");
+await page.unroute("**/api/v1/student-profiles/me/**", failProfileUntilRetry);
+
+let failFields = true;
+const failFieldsUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failFields &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/fields/"
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/fields/**", failFieldsUntilRetry);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Change stream" }).click();
+const fieldsAlert = page.locator("#stream [role=alert]");
+await fieldsAlert.getByText("Couldn't load study fields.").waitFor();
+check(true, "study field load failure is visible");
+const fieldsRetryResponse = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/fields/" &&
+    response.status() === 200
+);
+failFields = false;
+await fieldsAlert.getByRole("button", { name: "Try again" }).click();
+await fieldsRetryResponse;
+await page.getByRole("button", { name: "Engineering" }).waitFor();
+check(true, "study fields can be retried");
+await page.unroute("**/api/v1/fields/**", failFieldsUntilRetry);
+
+let failPrograms = true;
+const failProgramsUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failPrograms &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/programs/"
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/programs/**", failProgramsUntilRetry);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Change stream" }).click();
+const programAlert = page.locator("#stream [role=alert]");
+await programAlert.getByText("Couldn't load your saved study field.").waitFor();
+check(true, "saved study field lookup failure is visible");
+const programsRetryResponse = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/programs/" &&
+    response.status() === 200
+);
+failPrograms = false;
+await programAlert.getByRole("button", { name: "Try again" }).click();
+await programsRetryResponse;
+await page.waitForFunction(
+  (name) =>
+    [...document.querySelectorAll('#stream button[aria-haspopup="listbox"]')]
+      .some((button) => button.textContent.includes(name)),
+  program
+);
+check(true, "program lookup can be retried");
+await page.unroute("**/api/v1/programs/**", failProgramsUntilRetry);
+
+let failFilteredPrograms = true;
+const failFilteredProgramsUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failFilteredPrograms &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/programs/" &&
+    url.searchParams.has("field")
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/programs/**", failFilteredProgramsUntilRetry);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Change stream" }).click();
+const filteredProgramAlert = page.locator("#stream [role=alert]");
+await filteredProgramAlert
+  .getByText("Couldn't load programs for this field.")
+  .waitFor();
+check(true, "field-specific program load failure is visible");
+const filteredProgramsRetry = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/programs/" &&
+    new URL(response.url()).searchParams.has("field") &&
+    response.status() === 200
+);
+failFilteredPrograms = false;
+await filteredProgramAlert.getByRole("button", { name: "Try again" }).click();
+await filteredProgramsRetry;
+await page.waitForFunction(
+  (name) =>
+    [...document.querySelectorAll('#stream button[aria-haspopup="listbox"]')]
+      .some((button) => button.textContent.includes(name)),
+  program
+);
+check(true, "field-specific programs can be retried");
+await page.unroute("**/api/v1/programs/**", failFilteredProgramsUntilRetry);
+
+let failContributor = true;
+const failContributorUntilRetry = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failContributor &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/role-applications/me/"
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/role-applications/me/**", failContributorUntilRetry);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+const contributorAlert = page.locator("#contributor [role=alert]");
+await contributorAlert.getByText("Couldn't load contributor status.").waitFor();
+check(true, "contributor status load failure is visible");
+const contributorRetryResponse = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/role-applications/me/" &&
+    response.status() === 200
+);
+failContributor = false;
+await contributorAlert.getByRole("button", { name: "Try again" }).click();
+await contributorRetryResponse;
+await page.locator("#contributor").getByText("Content Manager", { exact: true }).waitFor();
+check(true, "contributor status can be retried");
+await page.unroute("**/api/v1/role-applications/me/**", failContributorUntilRetry);
+
+let failUnread = true;
+const failUnreadCount = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    failUnread &&
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/notifications/unread_count/"
+  ) {
+    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/notifications/unread_count/**", failUnreadCount);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+const notificationAlert = page.locator("#notifications");
+await notificationAlert.getByText("Couldn't load notifications.").waitFor();
+check(true, "notification count load failure is visible");
+failUnread = false;
+const unreadRetryResponse = page.waitForResponse(
+  (response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname === "/api/v1/notifications/unread_count/" &&
+    response.status() === 200
+);
+await notificationAlert.getByRole("button", { name: "Try again" }).click();
+await unreadRetryResponse;
+await notificationAlert.getByText("You're all caught up").waitFor();
+check(true, "notification count can be retried");
+await page.unroute("**/api/v1/notifications/unread_count/**", failUnreadCount);
+
+const plusOneProfile = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/student-profiles/me/"
+  ) {
+    const response = await route.fetch();
+    const profile = await response.json();
+    await route.fulfill({
+      response,
+      body: JSON.stringify({ ...profile, phone: "+14155552671" }),
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/student-profiles/me/**", plusOneProfile);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Edit Profile" }).click();
+const countryPicker = page.locator('#profile button[aria-haspopup="listbox"]');
+await countryPicker.getByText("US/CA +1").waitFor();
+check(true, "shared +1 calling code is labeled unambiguously");
+await page.locator("#profile").getByRole("button", { name: "Cancel" }).click();
+await page.unroute("**/api/v1/student-profiles/me/**", plusOneProfile);
+
+const studentToken = await apiLogin("ui_student");
+const profileFixture = await apiGet(studentToken, "/student-profiles/me/");
+let profileCreated = false;
+let profileFetchesAfterCreate = 0;
+const missingProfileAndCreate = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    url.pathname === "/api/v1/student-profiles/me/" &&
+    route.request().method() === "GET"
+  ) {
+    if (profileCreated) profileFetchesAfterCreate += 1;
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Profile not found." }),
+    });
+    return;
+  }
+  if (
+    url.pathname === "/api/v1/student-profiles/" &&
+    route.request().method() === "POST"
+  ) {
+    profileCreated = true;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify(profileFixture),
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/student-profiles/**", missingProfileAndCreate);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Change stream" }).click();
+await page.getByRole("button", { name: "Engineering" }).click();
+const programPicker = page.locator('#stream button[aria-haspopup="listbox"]');
+await programPicker.click();
+await page
+  .getByRole("option")
+  .getByRole("button", { name: program, exact: true })
+  .click();
+await page.getByRole("button", { name: "Update stream" }).click();
+await page.getByText("Study stream updated.").waitFor();
+check(true, "new profile creation reports the successful POST result");
+check(
+  profileCreated && profileFetchesAfterCreate === 0,
+  "new profile creation does not depend on a follow-up GET"
+);
+await page.unroute("**/api/v1/student-profiles/**", missingProfileAndCreate);
+
+let preferenceCreatePayload = null;
+let preferenceProfileCreated = false;
+let preferenceProfileGetsAfterCreate = 0;
+let preferencePatches = 0;
+const createProfileForPreferenceSave = async (route) => {
+  const url = new URL(route.request().url());
+  if (
+    route.request().method() === "GET" &&
+    url.pathname === "/api/v1/student-profiles/me/"
+  ) {
+    if (preferenceProfileCreated) preferenceProfileGetsAfterCreate += 1;
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Profile not found." }),
+    });
+    return;
+  }
+  if (
+    route.request().method() === "PATCH" &&
+    url.pathname === "/api/v1/student-profiles/me/"
+  ) {
+    preferencePatches += 1;
+  }
+  if (
+    route.request().method() === "POST" &&
+    url.pathname === "/api/v1/student-profiles/"
+  ) {
+    preferenceProfileCreated = true;
+    preferenceCreatePayload = route.request().postDataJSON();
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...profileFixture,
+        program: preferenceCreatePayload.program,
+        show_feedback_immediately:
+          preferenceCreatePayload.show_feedback_immediately,
+        practice_question_count:
+          preferenceCreatePayload.practice_question_count,
+      }),
+    });
+    return;
+  }
+  await route.continue();
+};
+await page.route("**/api/v1/student-profiles/**", createProfileForPreferenceSave);
+await page.goto(`${FE}/settings`, { waitUntil: "domcontentloaded" });
+await page.getByRole("button", { name: "Change stream" }).click();
+await page.getByRole("button", { name: "Engineering" }).click();
+const preferenceProgramPicker = page.locator(
+  '#stream button[aria-haspopup="listbox"]'
+);
+await preferenceProgramPicker.click();
+await page
+  .getByRole("option")
+  .getByRole("button", { name: program, exact: true })
+  .click();
+await page.getByRole("button", { name: "Edit preferences" }).click();
+await page
+  .locator("#practice")
+  .getByRole("button", { name: /Results at the end/ })
+  .click();
+await page.locator("#practice").getByRole("button", {
+  name: "20",
+  exact: true,
+}).click();
+await page.getByRole("button", { name: "Update preferences" }).click();
+await page.getByText("Preference saved.").waitFor();
+check(
+  preferenceCreatePayload?.show_feedback_immediately === false &&
+    preferenceCreatePayload?.practice_question_count === 20,
+  "new profile creation includes practice preferences"
+);
+check(
+  preferenceProfileCreated &&
+    preferenceProfileGetsAfterCreate === 0 &&
+    preferencePatches === 0,
+  "preference creation avoids follow-up GET and PATCH"
+);
+await page.unroute(
+  "**/api/v1/student-profiles/**",
+  createProfileForPreferenceSave
+);
+
+await page.goto(`${FE}/settings`, { waitUntil: "networkidle" });
+await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
 await shot(page, "settings-final.png");
 await browser.close();
 summary();
