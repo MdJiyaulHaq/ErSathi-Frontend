@@ -36,7 +36,7 @@ export function ProgramPicker({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     if (!fieldId) return;
-    listPrograms(fieldId)
+    listPrograms(fieldId, true)
       .then(setPrograms)
       .catch(() => {});
   }, [fieldId]);

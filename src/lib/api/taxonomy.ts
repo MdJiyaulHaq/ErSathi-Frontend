@@ -24,9 +24,15 @@ export async function listFields(): Promise<Field[]> {
   return p.results;
 }
 
-export async function listPrograms(fieldId?: number): Promise<Program[]> {
+export async function listPrograms(
+  fieldId?: number,
+  activeOnly = false
+): Promise<Program[]> {
+  const params = new URLSearchParams({ page_size: "100" });
+  if (fieldId) params.set("field", String(fieldId));
+  if (activeOnly) params.set("is_active", "true");
   const p = await api.get<Paginated<Program>>(
-    `/programs/?page_size=100${fieldId ? `&field=${fieldId}` : ""}`
+    `/programs/?${params.toString()}`
   );
   return p.results;
 }

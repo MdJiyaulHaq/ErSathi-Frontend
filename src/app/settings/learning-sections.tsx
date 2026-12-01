@@ -125,7 +125,7 @@ export function LearningSections({
   useEffect(() => {
     if (fieldId === null) return;
     let cancelled = false;
-    listPrograms(fieldId)
+    listPrograms(fieldId, true)
       .then((result) => {
         if (!cancelled) setPrograms(result);
       })
