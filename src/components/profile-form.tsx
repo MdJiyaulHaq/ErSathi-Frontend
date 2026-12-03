@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { StudentProfile, updateMyProfile } from "@/lib/api";
+import {
+  ApiError,
+  firstError,
+  StudentProfile,
+  updateMyProfile,
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { INPUT } from "@/lib/styles";
 import { Select, SelectOption } from "@/components/select";
@@ -72,6 +77,40 @@ const COUNTRY_OPTIONS: SelectOption<string>[] = COUNTRY_CODES.map((c) => ({
   searchText: `${c.iso} ${c.dial}`,
 }));
 
+const PROFILE_FIELDS = [
+  "first_name",
+  "last_name",
+  "university",
+  "phone",
+  "date_of_birth",
+  "bio",
+] as const;
+
+type ProfileField = (typeof PROFILE_FIELDS)[number];
+type ProfileFieldErrors = Partial<Record<ProfileField, string>>;
+
+function getProfileFieldErrors(error: unknown): ProfileFieldErrors {
+  if (
+    !(error instanceof ApiError) ||
+    !error.body ||
+    typeof error.body !== "object" ||
+    Array.isArray(error.body)
+  ) {
+    return {};
+  }
+
+  const body = error.body as Record<string, unknown>;
+  const fieldErrors: ProfileFieldErrors = {};
+  for (const field of PROFILE_FIELDS) {
+    const value = body[field];
+    const message = Array.isArray(value)
+      ? value.find((item): item is string => typeof item === "string")
+      : value;
+    if (typeof message === "string") fieldErrors[field] = message;
+  }
+  return fieldErrors;
+}
+
 /** Compact country calling-code picker over the shared Select —
  *  search appears automatically (30+ options). */
 function CountrySelect({
@@ -121,6 +160,16 @@ export function ProfileForm({
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
+
+  function clearFieldError(field: ProfileField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
 
   async function save(fields: {
     firstName: string;
@@ -133,6 +182,7 @@ export function ProfileForm({
   }) {
     setSaving(true);
     setNote(null);
+    setFieldErrors({});
     try {
       const updated = await updateMyProfile({
         first_name: fields.firstName.trim(),
@@ -154,13 +204,25 @@ export function ProfileForm({
       setNote({ ok: true, text: "Profile saved." });
       // Collapsible mode folds back to the summary on success.
       if (collapsible) setEditing(false);
-    } catch {
-      setNote({
-        ok: false,
-        text: "Could not save — check your details and try again.",
-      });
+    } catch (error: unknown) {
+      const errors = getProfileFieldErrors(error);
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+      } else {
+        setNote({
+          ok: false,
+          text:
+            error instanceof ApiError
+              ? firstError(
+                  error.body,
+                  "Could not save your profile. Check your details and try again."
+                )
+              : "Could not save your profile. Check your connection and try again.",
+        });
+      }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   // Any change to saved values remounts the inputs with fresh
@@ -190,6 +252,8 @@ export function ProfileForm({
           key={fieldsKey}
           profile={profile}
           saving={saving}
+          fieldErrors={fieldErrors}
+          onFieldChange={clearFieldError}
           submitLabel="Save profile"
           onSubmit={save}
         />
@@ -202,6 +266,7 @@ export function ProfileForm({
       editing={editing}
       onEdit={() => {
         setNote(null);
+        setFieldErrors({});
         setEditing(true);
       }}
       editLabel="Edit Profile"
@@ -223,8 +288,14 @@ export function ProfileForm({
         key={fieldsKey}
         profile={profile}
         saving={saving}
+        fieldErrors={fieldErrors}
+        onFieldChange={clearFieldError}
         submitLabel="Update Profile"
-        onCancel={() => setEditing(false)}
+        onCancel={() => {
+          setEditing(false);
+          setFieldErrors({});
+          setNote(null);
+        }}
         onSubmit={save}
       />
     </CollapsibleEditor>
@@ -234,12 +305,16 @@ export function ProfileForm({
 function Fields({
   profile,
   saving,
+  fieldErrors,
+  onFieldChange,
   submitLabel,
   onCancel,
   onSubmit,
 }: {
   profile: StudentProfile | null;
   saving: boolean;
+  fieldErrors: ProfileFieldErrors;
+  onFieldChange: (field: ProfileField) => void;
   submitLabel: string;
   onCancel?: () => void;
   onSubmit: (fields: {
@@ -288,70 +363,181 @@ function Fields({
       }}
       className="grid gap-3 sm:grid-cols-2"
     >
-      <FieldRow label="First name">
-        <input
-          required
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          className={INPUT}
-          placeholder="Aarav"
-        />
-      </FieldRow>
-      <FieldRow label="Last name">
-        <input
-          required
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-          className={INPUT}
-          placeholder="Sharma"
-        />
-      </FieldRow>
-      <FieldRow label="University">
-        <input
-          required
-          value={university}
-          onChange={(e) => setUniversity(e.target.value)}
-          className={INPUT}
-          placeholder="IOE Pulchowk"
-        />
-      </FieldRow>
-      <FieldRow label="Phone">
-        <div className="flex gap-2">
-          <CountrySelect value={countryIso} onChange={setCountryIso} />
+      <div>
+        <FieldRow label="First name">
           <input
             required
-            value={phoneLocal}
-            onChange={(e) =>
-              // Digits only — a leading + is kept as the escape
-              // hatch for unlisted countries.
-              setPhoneLocal(
-                e.target.value.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "")
-              )
+            value={firstName}
+            onChange={(e) => {
+              setFirstName(e.target.value);
+              onFieldChange("first_name");
+            }}
+            aria-invalid={Boolean(fieldErrors.first_name)}
+            aria-describedby={
+              fieldErrors.first_name ? "profile-first-name-error" : undefined
             }
-            inputMode="tel"
-            className={INPUT}
-            placeholder="98XXXXXXXX"
+            className={cn(INPUT, fieldErrors.first_name && "border-danger")}
+            placeholder="Aarav"
           />
-        </div>
-      </FieldRow>
-      <FieldRow label="Date of birth">
-        <input
-          type="date"
-          value={dateOfBirth}
-          onChange={(e) => setDateOfBirth(e.target.value)}
-          className={INPUT}
-        />
-      </FieldRow>
+        </FieldRow>
+        {fieldErrors.first_name && (
+          <p
+            id="profile-first-name-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.first_name}
+          </p>
+        )}
+      </div>
+      <div>
+        <FieldRow label="Last name">
+          <input
+            required
+            value={lastName}
+            onChange={(e) => {
+              setLastName(e.target.value);
+              onFieldChange("last_name");
+            }}
+            aria-invalid={Boolean(fieldErrors.last_name)}
+            aria-describedby={
+              fieldErrors.last_name ? "profile-last-name-error" : undefined
+            }
+            className={cn(INPUT, fieldErrors.last_name && "border-danger")}
+            placeholder="Sharma"
+          />
+        </FieldRow>
+        {fieldErrors.last_name && (
+          <p
+            id="profile-last-name-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.last_name}
+          </p>
+        )}
+      </div>
+      <div>
+        <FieldRow label="University">
+          <input
+            required
+            value={university}
+            onChange={(e) => {
+              setUniversity(e.target.value);
+              onFieldChange("university");
+            }}
+            aria-invalid={Boolean(fieldErrors.university)}
+            aria-describedby={
+              fieldErrors.university ? "profile-university-error" : undefined
+            }
+            className={cn(INPUT, fieldErrors.university && "border-danger")}
+            placeholder="IOE Pulchowk"
+          />
+        </FieldRow>
+        {fieldErrors.university && (
+          <p
+            id="profile-university-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.university}
+          </p>
+        )}
+      </div>
+      <div>
+        <FieldRow label="Phone">
+          <div className="flex gap-2">
+            <CountrySelect
+              value={countryIso}
+              onChange={(iso) => {
+                setCountryIso(iso);
+                onFieldChange("phone");
+              }}
+            />
+            <input
+              required
+              type="tel"
+              value={phoneLocal}
+              onChange={(e) => {
+                // Digits only — a leading + is kept as the escape
+                // hatch for unlisted countries.
+                setPhoneLocal(
+                  e.target.value.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "")
+                );
+                onFieldChange("phone");
+              }}
+              inputMode="tel"
+              aria-invalid={Boolean(fieldErrors.phone)}
+              aria-describedby={
+                fieldErrors.phone ? "profile-phone-error" : undefined
+              }
+              className={cn(INPUT, fieldErrors.phone && "border-danger")}
+              placeholder="98XXXXXXXX"
+            />
+          </div>
+        </FieldRow>
+        {fieldErrors.phone && (
+          <p
+            id="profile-phone-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.phone}
+          </p>
+        )}
+      </div>
+      <div>
+        <FieldRow label="Date of birth">
+          <input
+            type="date"
+            value={dateOfBirth}
+            onChange={(e) => {
+              setDateOfBirth(e.target.value);
+              onFieldChange("date_of_birth");
+            }}
+            aria-invalid={Boolean(fieldErrors.date_of_birth)}
+            aria-describedby={
+              fieldErrors.date_of_birth
+                ? "profile-date-of-birth-error"
+                : undefined
+            }
+            className={cn(INPUT, fieldErrors.date_of_birth && "border-danger")}
+          />
+        </FieldRow>
+        {fieldErrors.date_of_birth && (
+          <p
+            id="profile-date-of-birth-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.date_of_birth}
+          </p>
+        )}
+      </div>
       <div className="sm:col-span-2">
         <FieldRow label="Bio">
           <textarea
             value={bio}
-            onChange={(e) => setBio(e.target.value)}
+            onChange={(e) => {
+              setBio(e.target.value);
+              onFieldChange("bio");
+            }}
             rows={3}
+            aria-invalid={Boolean(fieldErrors.bio)}
+            aria-describedby={fieldErrors.bio ? "profile-bio-error" : undefined}
             className={cn(INPUT, "h-auto min-h-20 resize-y py-2.5")}
             placeholder="A line or two about you"
           />
         </FieldRow>
+        {fieldErrors.bio && (
+          <p
+            id="profile-bio-error"
+            role="alert"
+            className="mt-1 text-[12px] text-danger"
+          >
+            {fieldErrors.bio}
+          </p>
+        )}
       </div>
       <FormActions
         submitLabel={profile ? submitLabel : "Pick a stream first to enable"}
